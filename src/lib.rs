@@ -1,3 +1,4 @@
 //! Scaling, tuning and pipe schedules for the flue work of a pipe organ.
 
+pub mod footage;
 pub mod pitch;
