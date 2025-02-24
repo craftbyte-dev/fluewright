@@ -188,3 +188,195 @@ impl Temperament {
         a4 * 2f64.powf(cents / 1200.0)
     }
 }
+
+/// The narrowing of one fifth as a tuner writes it.
+///
+/// `1/4 PC` and `1/6 SC` are parts of the Pythagorean and syntonic
+/// commas, `-1/12 PC` widens instead, `schisma` is the schisma, `pure`
+/// or `0` leaves the fifth pure, `3.5c` is plain cents and `rest` takes
+/// what the other eleven leave over.
+pub fn parse_fifth(text: &str) -> Result<Option<f64>, ParseFifthError> {
+    let s = text.trim();
+    let bad = || ParseFifthError(s.to_string());
+    let lower = s.to_ascii_lowercase();
+    match lower.as_str() {
+        "rest" | "wolf" => return Ok(None),
+        "pure" | "0" => return Ok(Some(0.0)),
+        "schisma" | "sch" => return Ok(Some(SCHISMA)),
+        "-schisma" => return Ok(Some(-SCHISMA)),
+        _ => {}
+    }
+    let (fraction, comma) = match lower.rsplit_once(' ') {
+        Some((f, "pc")) => (f, Comma::Pythagorean),
+        Some((f, "sc")) => (f, Comma::Syntonic),
+        _ => {
+            let cents = lower.strip_suffix('c').ok_or_else(bad)?;
+            let v: f64 = cents.trim().parse().map_err(|_| bad())?;
+            return if v.is_finite() && v.abs() < 100.0 {
+                Ok(Some(v))
+            } else {
+                Err(bad())
+            };
+        }
+    };
+    let (num, den) = fraction.trim().split_once('/').ok_or_else(bad)?;
+    let num: i32 = num.trim().parse().map_err(|_| bad())?;
+    let den: i32 = den.trim().parse().map_err(|_| bad())?;
+    if den <= 0 || num.abs() > den {
+        return Err(bad());
+    }
+    Ok(Some(comma.part(num, den)))
+}
+
+/// A fifth that could not be read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ParseFifthError(pub String);
+
+impl fmt::Display for ParseFifthError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "cannot read {:?} as a fifth; write 1/4 PC, 1/6 SC, schisma, pure, 2.5c or rest",
+            self.0
+        )
+    }
+}
+
+impl std::error::Error for ParseFifthError {}
+
+/// The temperaments known by name, in the order they are listed.
+pub const NAMES: [&str; 9] = [
+    "equal",
+    "pythagorean",
+    "quarter-comma meantone",
+    "sixth-comma meantone",
+    "werckmeister iii",
+    "kirnberger iii",
+    "vallotti",
+    "young ii",
+    "kellner",
+];
+
+/// The fifths of each named well temperament, round the circle from C to
+/// G. Each is listed by where its narrowing falls; every other fifth is
+/// pure.
+fn well_tempered(key: &str) -> Option<[Option<f64>; 12]> {
+    let quarter_pc = Comma::Pythagorean.part(1, 4);
+    let sixth_pc = Comma::Pythagorean.part(1, 6);
+    let mut fifths = [Some(0.0); 12];
+    match key {
+        // C-G, G-D, D-A and B-F sharp each a quarter of the comma.
+        "werckmeister iii" => {
+            for i in [0, 1, 2, 5] {
+                fifths[i] = Some(quarter_pc);
+            }
+        }
+        // C-G to A-E a quarter syntonic comma, so C-E is pure, and F
+        // sharp to C sharp the schisma that is left.
+        "kirnberger iii" => {
+            for f in fifths.iter_mut().take(4) {
+                *f = Some(Comma::Syntonic.part(1, 4));
+            }
+            fifths[6] = Some(SCHISMA);
+        }
+        // F-C to E-B a sixth of the comma each.
+        "vallotti" => {
+            for i in [11, 0, 1, 2, 3, 4] {
+                fifths[i] = Some(sixth_pc);
+            }
+        }
+        // C-G to B-F sharp a sixth each: Vallotti a fifth higher.
+        "young ii" => {
+            for f in fifths.iter_mut().take(6) {
+                *f = Some(sixth_pc);
+            }
+        }
+        // Kellner's reading of Bach: C-G to A-E and B-F sharp a fifth
+        // of the comma each.
+        "kellner" => {
+            for i in [0, 1, 2, 3, 5] {
+                fifths[i] = Some(Comma::Pythagorean.part(1, 5));
+            }
+        }
+        _ => return None,
+    }
+    Some(fifths)
+}
+
+impl Temperament {
+    /// The temperament with this name. Case, spaces, hyphens and the
+    /// usual short forms are forgiven: `Werckmeister III`, `werckmeister3`,
+    /// `wm3`, `1/4 meantone`, `et`.
+    pub fn named(name: &str) -> Option<Temperament> {
+        let key = canonical(name)?;
+        match key {
+            "equal" => Some(Temperament::equal()),
+            "pythagorean" => Some(Temperament::pythagorean()),
+            "quarter-comma meantone" => Some(Temperament::meantone(4)),
+            "sixth-comma meantone" => Some(Temperament::meantone(6)),
+            _ => {
+                let fifths = well_tempered(key)?;
+                let t = Temperament::from_fifths(key, fifths).ok()?;
+                Some(t)
+            }
+        }
+    }
+
+    /// A temperament from twelve fifths written as [`parse_fifth`] reads
+    /// them, starting from C to G.
+    pub fn from_written(name: &str, fifths: &[&str]) -> Result<Temperament, WrittenError> {
+        if fifths.len() != 12 {
+            return Err(WrittenError::Count(fifths.len()));
+        }
+        let mut parsed = [None; 12];
+        for (slot, text) in parsed.iter_mut().zip(fifths) {
+            *slot = parse_fifth(text).map_err(WrittenError::Fifth)?;
+        }
+        Temperament::from_fifths(name, parsed).map_err(WrittenError::Circle)
+    }
+}
+
+fn canonical(name: &str) -> Option<&'static str> {
+    let squashed: String = name
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '/')
+        .map(|c| c.to_ascii_lowercase())
+        .collect();
+    let key = match squashed.as_str() {
+        "equal" | "et" | "12tet" | "equaltemperament" => "equal",
+        "pythagorean" | "pyth" => "pythagorean",
+        "meantone" | "quartercommameantone" | "1/4meantone" | "1/4commameantone" => {
+            "quarter-comma meantone"
+        }
+        "sixthcommameantone" | "1/6meantone" | "1/6commameantone" | "silbermann" => {
+            "sixth-comma meantone"
+        }
+        "werckmeisteriii" | "werckmeister3" | "wm3" | "werckmeister" => "werckmeister iii",
+        "kirnbergeriii" | "kirnberger3" | "kb3" | "kirnberger" => "kirnberger iii",
+        "vallotti" | "valotti" => "vallotti",
+        "youngii" | "young2" | "young" => "young ii",
+        "kellner" | "bachkellner" => "kellner",
+        _ => return None,
+    };
+    Some(key)
+}
+
+/// Why a written temperament is not one.
+#[derive(Debug, Clone, PartialEq)]
+pub enum WrittenError {
+    Count(usize),
+    Fifth(ParseFifthError),
+    Circle(TemperamentError),
+}
+
+impl fmt::Display for WrittenError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            WrittenError::Count(n) => write!(f, "a temperament has 12 fifths, not {n}"),
+            WrittenError::Fifth(e) => e.fmt(f),
+            WrittenError::Circle(e) => e.fmt(f),
+        }
+    }
+}
+
+impl std::error::Error for WrittenError {}
