@@ -1,5 +1,6 @@
 //! Scaling, tuning and pipe schedules for the flue work of a pipe organ.
 
+pub mod beats;
 pub mod footage;
 pub mod pitch;
 pub mod temperament;
