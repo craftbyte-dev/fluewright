@@ -2,6 +2,7 @@
 
 pub mod beats;
 pub mod footage;
+pub mod pipe;
 pub mod pitch;
 pub mod scale;
 pub mod temperament;
