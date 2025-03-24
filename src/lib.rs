@@ -7,3 +7,5 @@ pub mod pitch;
 pub mod scale;
 pub mod temperament;
 pub mod units;
+pub mod voicing;
+pub mod wind;
