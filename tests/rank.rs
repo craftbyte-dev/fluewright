@@ -55,10 +55,10 @@ fn unison_ranks_follow_the_temperament() {
     };
     let principal = Rank::new("Principal", ft("8'"));
     let octave = Rank::new("Octave", ft("4'"));
-    let p = principal.pipe(note("e'"), 28, &tuning).unwrap();
-    let o = octave.pipe(note("e"), 16, &tuning).unwrap();
+    let p = principal.pipe(note("e'"), &tuning).unwrap();
+    let o = octave.pipe(note("e"), &tuning).unwrap();
     assert!(close(p.hz, o.hz, 1e-9));
-    let c = principal.pipe(note("c'"), 24, &tuning).unwrap();
+    let c = principal.pipe(note("c'"), &tuning).unwrap();
     assert!(close(p.hz / c.hz, 1.25, 1e-9));
 }
 
@@ -72,9 +72,9 @@ fn mutations_are_pure_unless_asked_otherwise() {
     };
     let c = note("C");
     let eight = pure.temperament.frequency(c, 440.0);
-    let p = quint.pipe(c, 0, &pure).unwrap();
+    let p = quint.pipe(c, &pure).unwrap();
     assert!(close(p.hz, eight * 3.0, 1e-9));
-    let t = quint.pipe(c, 0, &tempered).unwrap();
+    let t = quint.pipe(c, &tempered).unwrap();
     assert!(close(
         t.hz,
         pure.temperament.frequency(note("g"), 440.0),
@@ -119,8 +119,8 @@ fn stopped_ranks_are_half_the_length() {
     gedackt.correction = Some(0.0);
     let mut open = gedackt.clone();
     open.construction = Construction::Open;
-    let g = gedackt.pipe(note("C"), 0, &tuning).unwrap();
-    let o = open.pipe(note("C"), 0, &tuning).unwrap();
+    let g = gedackt.pipe(note("C"), &tuning).unwrap();
+    let o = open.pipe(note("C"), &tuning).unwrap();
     assert!(close(o.length, 2.0 * g.length, 1e-9));
     assert!(g.half_tones < -10.0, "{}", g.half_tones);
 }
@@ -131,8 +131,8 @@ fn a_custom_end_correction_is_used() {
     let plain = Rank::new("Principal", ft("8'"));
     let mut long = plain.clone();
     long.correction = Some(1.0);
-    let a = plain.pipe(note("C"), 0, &tuning).unwrap();
-    let b = long.pipe(note("C"), 0, &tuning).unwrap();
+    let a = plain.pipe(note("C"), &tuning).unwrap();
+    let b = long.pipe(note("C"), &tuning).unwrap();
     assert!(close(b.length - a.length, 155.5 * 2.0 / 3.0, 1e-9));
 }
 
@@ -162,4 +162,15 @@ fn ranks_that_cannot_be_made_say_where() {
         err.to_string(),
         "the pipe for C is too wide at 300.0mm to speak at its pitch"
     );
+}
+
+#[test]
+fn a_treble_rank_keeps_the_diameters_of_a_full_one() {
+    let tuning = Tuning::default();
+    let rank = Rank::new("Cornet", ft("8'"));
+    let full = rank.schedule(&Compass::manual(), &tuning).unwrap();
+    let treble = rank.schedule(&"c'-g'''".parse().unwrap(), &tuning).unwrap();
+    assert_eq!(treble.len(), 32);
+    assert_eq!(treble[0], full[24]);
+    assert_eq!(treble.last(), full.last());
 }

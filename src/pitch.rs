@@ -18,6 +18,8 @@ pub const PITCH_CLASSES: [&str; 12] = [
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Note(i32);
 
+/// The bottom C of a manual or pedalboard, which scales count keys from.
+pub const KEYBOARD_C: Note = Note(36);
 /// Middle C, `c'`.
 pub const MIDDLE_C: Note = Note(60);
 /// The tuning A, `a'`.

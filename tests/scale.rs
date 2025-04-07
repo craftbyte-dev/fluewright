@@ -151,3 +151,79 @@ fn bad_scales_are_refused() {
         "a scale must halve somewhere from the 9th to the 30th pipe, not the 8th"
     );
 }
+
+#[test]
+fn table_scales_fill_in_between_the_given_keys() {
+    let s = scale("C 148mm, c 92mm, c' 55mm, c'' 33mm, c''' 20mm");
+    let c8 = ft("8'");
+    assert!(close(s.diameter(c8, 0), 148.0, 1e-9));
+    assert!(close(s.diameter(c8, 12), 92.0, 1e-9));
+    assert!(close(s.diameter(c8, 48), 20.0, 1e-9));
+    // Halfway along a stretch is the geometric mean.
+    assert!(close(s.diameter(c8, 6), (148.0f64 * 92.0).sqrt(), 1e-9));
+    // Above the table the top stretch carries on.
+    let g3 = s.diameter(c8, 55);
+    assert!(close(g3, 20.0 * (20.0f64 / 33.0).powf(7.0 / 12.0), 1e-9));
+    // Below it the bottom stretch does.
+    assert!(s.diameter(c8, -5) > 148.0);
+}
+
+#[test]
+fn a_table_halves_at_a_rate_that_changes_by_stretch() {
+    let s = scale("C 155.5mm, c 92mm, c'' 30mm");
+    let c8 = ft("8'");
+    let bass = s.local_halving(c8, 3);
+    let treble = s.local_halving(c8, 30);
+    assert!(close(bass, 1.0 + 12.0 / (155.5f64 / 92.0).log2(), 1e-9));
+    assert!(treble < bass, "{treble} {bass}");
+    assert!(close(Scale::normal().local_halving(c8, 20), 17.0, 1e-9));
+    assert!(close(
+        scale("150mm halving 19").local_halving(c8, 40),
+        19.0,
+        1e-9
+    ));
+}
+
+#[test]
+fn tables_display_note_by_note() {
+    assert_eq!(
+        scale("C 148mm, c' 5 1/2in").to_string(),
+        "C 148mm, c' 139.7mm"
+    );
+}
+
+#[test]
+fn bad_tables_are_refused() {
+    for (text, why) in [
+        (
+            "C 148mm, c",
+            "bad scale table: \"c\" needs a note and a diameter",
+        ),
+        (
+            "C 148mm, H 90mm",
+            "bad scale table: \"H\" does not start with a note letter",
+        ),
+        (
+            "c 90mm, C 148mm",
+            "bad scale table: the keys of a table must rise",
+        ),
+        (
+            "C 90mm, c 148mm",
+            "bad scale table: the diameter grows from 90.0mm to 148.0mm going up",
+        ),
+    ] {
+        let err = text.parse::<Scale>().unwrap_err();
+        assert!(matches!(err, ParseScaleError::Table(_)), "{text}");
+        assert_eq!(err.to_string(), why);
+    }
+    assert!(matches!(
+        "C 148mm, c wide".parse::<Scale>(),
+        Err(ParseScaleError::Length(_))
+    ));
+    assert_eq!(
+        fluewright::scale::table(&[("C".parse().unwrap(), 100.0)]),
+        Err(ParseScaleError::Table(
+            "a table needs diameters at two keys at least".into()
+        ))
+    );
+}

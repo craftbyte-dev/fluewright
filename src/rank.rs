@@ -6,7 +6,7 @@ use std::str::FromStr;
 
 use crate::footage::{Footage, Kind};
 use crate::pipe::{Body, Construction};
-use crate::pitch::{Note, ParseNoteError};
+use crate::pitch::{Note, ParseNoteError, KEYBOARD_C};
 use crate::scale::{half_tones_against_normal, position, Scale};
 use crate::temperament::Temperament;
 use crate::voicing::Mouth;
@@ -178,8 +178,11 @@ impl Rank {
         }
     }
 
-    /// The pipe for `key`, the `index`th key of its compass.
-    pub fn pipe(&self, key: Note, index: i32, tuning: &Tuning) -> Result<PipeSpec, RankError> {
+    /// The pipe for `key`. Scales count keys from the bottom C of the
+    /// keyboard, so a rank that starts higher up, a treble cornet from
+    /// middle C say, keeps the diameters it would have in a full rank.
+    pub fn pipe(&self, key: Note, tuning: &Tuning) -> Result<PipeSpec, RankError> {
+        let index = key.interval_from(KEYBOARD_C);
         let hz = tuning
             .frequency(self.footage, key)
             .ok_or(RankError::TooHigh { key })?;
@@ -204,11 +207,7 @@ impl Rank {
 
     /// The pipe schedule over `compass`.
     pub fn schedule(&self, compass: &Compass, tuning: &Tuning) -> Result<Vec<PipeSpec>, RankError> {
-        compass
-            .keys()
-            .enumerate()
-            .map(|(i, key)| self.pipe(key, i as i32, tuning))
-            .collect()
+        compass.keys().map(|key| self.pipe(key, tuning)).collect()
     }
 }
 
