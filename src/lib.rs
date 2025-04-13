@@ -6,6 +6,7 @@ pub mod pipe;
 pub mod pitch;
 pub mod rank;
 pub mod scale;
+pub mod spec;
 pub mod temperament;
 pub mod units;
 pub mod voicing;

@@ -1,0 +1,44 @@
+[organ]
+name = "St Aidan, Lowfield"
+builder = "Harrow and Pike"
+pitch = 415
+temperature = 16
+temperament = "Werckmeister III"
+
+[[division]]
+name = "Great"
+wind = "80mm"
+
+[[division.stop]]
+name = "Open Diapason"
+footage = "8'"
+scale = "normal +1"
+
+[[division.stop]]
+name = "Stopped Diapason"
+footage = "8'"
+construction = "stopped"
+scale = "C 98mm, c 62mm, c' 39mm, c'' 25mm, c''' 16mm"
+mouth = "1/5"
+cut_up = "2/5"
+correction = 0.9
+
+[[division.stop]]
+name = "Twelfth"
+footage = "2 2/3'"
+scale = "-2 HT"
+
+[[division.stop]]
+name = "Cornet"
+footage = "8'"
+compass = "c'-g'''"
+
+[[division]]
+name = "Pedal"
+wind = "3in"
+
+[[division.stop]]
+name = "Bourdon"
+footage = "16'"
+construction = "gedackt"
+scale = "190mm halving on 19"
