@@ -24,7 +24,9 @@ use std::path::Path;
 use serde::Deserialize;
 
 use crate::footage::Footage;
+use crate::mixture::{Mixture, Section};
 use crate::pipe::Construction;
+use crate::pitch::Note;
 use crate::rank::{Compass, Mutations, Rank, Tuning};
 use crate::scale::Scale;
 use crate::temperament::Temperament;
@@ -75,6 +77,26 @@ struct RawDivision {
     wind: Option<String>,
     #[serde(default, rename = "stop")]
     stops: Vec<RawStop>,
+    #[serde(default, rename = "mixture")]
+    mixtures: Vec<RawMixture>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawMixture {
+    name: String,
+    scale: Option<String>,
+    mouth: Option<String>,
+    cut_up: Option<String>,
+    correction: Option<f64>,
+    breaks: Vec<RawSection>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawSection {
+    from: String,
+    ranks: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -106,6 +128,7 @@ pub struct Division {
     pub compass: Compass,
     pub wind: Pressure,
     pub stops: Vec<Stop>,
+    pub mixtures: Vec<Mixture>,
 }
 
 /// A stop of one rank.
@@ -326,12 +349,78 @@ fn division(raw: RawDivision) -> Result<Division, SpecError> {
         }
         stops.push(stop(&at, s, compass)?);
     }
+    let mut mixtures: Vec<Mixture> = Vec::with_capacity(raw.mixtures.len());
+    for m in raw.mixtures {
+        let at = format!("{place}, {}", m.name);
+        let taken = stops.iter().any(|x| x.name.eq_ignore_ascii_case(&m.name))
+            || mixtures
+                .iter()
+                .any(|x| x.name.eq_ignore_ascii_case(&m.name));
+        if taken {
+            return Err(error(
+                &at,
+                "name",
+                "the division has two stops of this name",
+            ));
+        }
+        mixtures.push(mixture(&at, m, &compass)?);
+    }
     Ok(Division {
         name: raw.name,
         compass,
         wind,
         stops,
+        mixtures,
     })
+}
+
+fn mouth(at: &str, width: Option<&str>, cut_up: Option<&str>) -> Result<Mouth, SpecError> {
+    let mut mouth = Mouth::default();
+    if let Some(m) = width {
+        mouth.width = parse_part(m).map_err(|e| error(at, "mouth", e))?;
+    }
+    if let Some(c) = cut_up {
+        mouth.cut_up = parse_part(c).map_err(|e| error(at, "cut_up", e))?;
+    }
+    Ok(mouth)
+}
+
+fn correction(at: &str, value: Option<f64>) -> Result<Option<f64>, SpecError> {
+    match value {
+        Some(c) if !(0.0..=4.0).contains(&c) => Err(error(
+            at,
+            "correction",
+            format!("{c} diameters is outside 0 to 4"),
+        )),
+        other => Ok(other),
+    }
+}
+
+fn mixture(at: &str, raw: RawMixture, compass: &Compass) -> Result<Mixture, SpecError> {
+    let scale = match &raw.scale {
+        Some(s) => s.parse::<Scale>().map_err(|e| error(at, "scale", e))?,
+        None => Scale::normal(),
+    };
+    let mut sections = Vec::with_capacity(raw.breaks.len());
+    for b in &raw.breaks {
+        let from: Note = b.from.parse().map_err(|e| error(at, "breaks", e))?;
+        let ranks = b
+            .ranks
+            .iter()
+            .map(|r| r.parse::<Footage>())
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|e| error(at, "breaks", e))?;
+        sections.push(Section { from, ranks });
+    }
+    let m = Mixture {
+        name: raw.name,
+        sections,
+        scale,
+        mouth: mouth(at, raw.mouth.as_deref(), raw.cut_up.as_deref())?,
+        correction: correction(at, raw.correction)?,
+    };
+    m.check(compass).map_err(|e| error(at, "breaks", e))?;
+    Ok(m)
 }
 
 fn stop(at: &str, raw: RawStop, division: Compass) -> Result<Stop, SpecError> {
@@ -345,24 +434,8 @@ fn stop(at: &str, raw: RawStop, division: Compass) -> Result<Stop, SpecError> {
     if let Some(s) = &raw.scale {
         rank.scale = s.parse::<Scale>().map_err(|e| error(at, "scale", e))?;
     }
-    let mut mouth = Mouth::default();
-    if let Some(m) = &raw.mouth {
-        mouth.width = parse_part(m).map_err(|e| error(at, "mouth", e))?;
-    }
-    if let Some(c) = &raw.cut_up {
-        mouth.cut_up = parse_part(c).map_err(|e| error(at, "cut_up", e))?;
-    }
-    rank.mouth = mouth;
-    if let Some(c) = raw.correction {
-        if !(0.0..=4.0).contains(&c) {
-            return Err(error(
-                at,
-                "correction",
-                format!("{c} diameters is outside 0 to 4"),
-            ));
-        }
-        rank.correction = Some(c);
-    }
+    rank.mouth = mouth(at, raw.mouth.as_deref(), raw.cut_up.as_deref())?;
+    rank.correction = correction(at, raw.correction)?;
     let compass = match &raw.compass {
         None => division,
         Some(c) => {

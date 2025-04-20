@@ -257,3 +257,86 @@ fn files_are_read_and_named_in_errors() {
         "{broken}"
     );
 }
+
+const MIXTURE: &str = r#"
+[organ]
+name = "x"
+
+[[division]]
+name = "Great"
+
+[[division.stop]]
+name = "Principal"
+footage = "8'"
+
+[[division.mixture]]
+name = "Mixture IV"
+scale = "-1 HT"
+cut_up = "2/7"
+breaks = [
+  { from = "C", ranks = ["1 1/3'", "1'", "2/3'", "1/2'"] },
+  { from = "c", ranks = ["2'", "1 1/3'", "1'", "2/3'"] },
+  { from = "c'", ranks = ["2 2/3'", "2'", "1 1/3'", "1'"] },
+  { from = "c''", ranks = ["4'", "2 2/3'", "2'", "1 1/3'"] },
+]
+"#;
+
+#[test]
+fn mixtures_read_with_their_breaks() {
+    let organ = Organ::from_toml(MIXTURE).unwrap();
+    let great = &organ.divisions[0];
+    assert_eq!(great.mixtures.len(), 1);
+    let m = &great.mixtures[0];
+    assert_eq!(m.name, "Mixture IV");
+    assert_eq!(m.ranks_label(), "IV");
+    assert_eq!(m.sections.len(), 4);
+    assert_eq!(m.scale, Scale::Normal { half_tones: -1.0 });
+    assert!(close(m.mouth.cut_up, 2.0 / 7.0, 1e-12));
+    assert!(close(m.mouth.width, 0.25, 1e-12));
+    assert_eq!(m.correction, None);
+}
+
+#[test]
+fn mixture_errors_name_the_mixture() {
+    for (from, to, want) in [
+        (
+            "{ from = \"C\", ranks = [\"1 1/3'\", \"1'\", \"2/3'\", \"1/2'\"] }",
+            "{ from = \"C\", ranks = [\"1'\", \"1 1/3'\"] }",
+            "Great, Mixture IV: breaks: the section from C must list each footage once, longest first",
+        ),
+        (
+            "{ from = \"c\",",
+            "{ from = \"h\",",
+            "Great, Mixture IV: breaks: \"h\" does not start with a note letter",
+        ),
+        (
+            "\"1/2'\"",
+            "\"1/2.5'\"",
+            "Great, Mixture IV: breaks: cannot read \"1/2.5'\" as a footage; write it like 8', 2 2/3' or 1-3/5'",
+        ),
+        (
+            "scale = \"-1 HT\"",
+            "scale = \"C 40mm, c 30mm\"",
+            "Great, Mixture IV: breaks: a mixture scale must be the normal scale or so many half tones from it",
+        ),
+        (
+            "scale = \"-1 HT\"",
+            "scale = \"narrow\"",
+            "Great, Mixture IV: scale: cannot read \"narrow\" as a scale; write normal, normal +2, -1.5 HT or 148mm halving on 17",
+        ),
+        (
+            "cut_up = \"2/7\"",
+            "correction = -1.0",
+            "Great, Mixture IV: correction: -1 diameters is outside 0 to 4",
+        ),
+        (
+            "name = \"Mixture IV\"",
+            "name = \"principal\"",
+            "Great, principal: name: the division has two stops of this name",
+        ),
+    ] {
+        let text = MIXTURE.replacen(from, to, 1);
+        assert_ne!(text, MIXTURE, "{from}");
+        assert_eq!(err(&text).to_string(), want);
+    }
+}
