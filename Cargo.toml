@@ -8,5 +8,6 @@ license = "MIT"
 publish = false
 
 [dependencies]
+clap = { version = "4.5.27", default-features = false, features = ["std", "derive", "help", "usage", "error-context"] }
 serde = { version = "1.0.217", features = ["derive"] }
 toml = "0.8.20"

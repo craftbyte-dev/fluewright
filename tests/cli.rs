@@ -1,0 +1,147 @@
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use fluewright::cli::{run, FAILED, OK, USAGE};
+
+fn testdata(name: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/testdata")
+        .join(name)
+}
+
+/// Runs the command line and returns the status, standard output and
+/// standard error.
+fn fw(args: &[&str]) -> (i32, String, String) {
+    let mut out = Vec::new();
+    let mut err = Vec::new();
+    let argv = std::iter::once("fluewright").chain(args.iter().copied());
+    let status = run(argv, &mut out, &mut err);
+    (
+        status,
+        String::from_utf8(out).unwrap(),
+        String::from_utf8(err).unwrap(),
+    )
+}
+
+/// Compares `got` with a golden file, or rewrites the file when
+/// `FLUEWRIGHT_UPDATE` is set.
+fn golden(name: &str, got: &str) {
+    let path = testdata(name);
+    if std::env::var_os("FLUEWRIGHT_UPDATE").is_some() {
+        std::fs::write(&path, got).unwrap();
+        return;
+    }
+    let want = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    assert_eq!(got, want, "output differs from {name}");
+}
+
+fn spec() -> String {
+    testdata("lowfield.toml").display().to_string()
+}
+
+#[test]
+fn stoplist_of_a_small_organ() {
+    let (status, out, err) = fw(&["stoplist", &spec()]);
+    assert_eq!((status, err.as_str()), (OK, ""));
+    golden("stoplist-lowfield.txt", &out);
+}
+
+#[test]
+fn schedule_of_a_mutation() {
+    let (status, out, err) = fw(&["schedule", &spec(), "great", "TWELFTH"]);
+    assert_eq!((status, err.as_str()), (OK, ""));
+    golden("schedule-twelfth.txt", &out);
+}
+
+#[test]
+fn schedule_of_a_short_stop_starts_at_its_compass() {
+    let (status, out, _) = fw(&["schedule", &spec(), "Great", "Cornet"]);
+    assert_eq!(status, OK);
+    let first = out.lines().nth(4).unwrap();
+    assert!(first.starts_with("c'  "), "{first}");
+    assert_eq!(out.lines().count(), 4 + 32);
+}
+
+#[test]
+fn schedule_of_a_mixture_shows_rows_and_footages() {
+    let (status, out, err) = fw(&[
+        "schedule",
+        testdata("mixture.toml").to_str().unwrap(),
+        "Great",
+        "mixture iv",
+    ]);
+    assert_eq!((status, err.as_str()), (OK, ""));
+    golden("schedule-mixture.txt", &out);
+}
+
+#[test]
+fn temperaments_table() {
+    let (status, out, _) = fw(&["temperaments"]);
+    assert_eq!(status, OK);
+    golden("temperaments.txt", &out);
+    assert!(!out.contains("-0.0"));
+}
+
+#[test]
+fn missing_divisions_and_stops_list_what_there_is() {
+    let (status, out, err) = fw(&["schedule", &spec(), "Swell", "Gamba"]);
+    assert_eq!((status, out.as_str()), (FAILED, ""));
+    assert_eq!(
+        err,
+        "fluewright: the organ has no division called \"Swell\"; it has Great, Pedal\n"
+    );
+    let (status, _, err) = fw(&["schedule", &spec(), "Pedal", "Violone"]);
+    assert_eq!(status, FAILED);
+    assert_eq!(
+        err,
+        "fluewright: the Pedal has no stop called \"Violone\"; it has Bourdon\n"
+    );
+}
+
+#[test]
+fn a_bad_specification_fails_with_its_place() {
+    let broken = testdata("broken.toml");
+    let (status, _, err) = fw(&["stoplist", broken.to_str().unwrap()]);
+    assert_eq!(status, FAILED);
+    assert!(err.starts_with("fluewright: "), "{err}");
+    assert!(err.contains("broken.toml: line 7, column 1: "), "{err}");
+}
+
+#[test]
+fn usage_mistakes_exit_two() {
+    let (status, out, err) = fw(&["stoplist"]);
+    assert_eq!((status, out.as_str()), (USAGE, ""));
+    assert!(err.contains("<SPEC>"), "{err}");
+    let (status, _, err) = fw(&["tune-everything"]);
+    assert_eq!(status, USAGE);
+    assert!(err.contains("unrecognized subcommand"), "{err}");
+}
+
+#[test]
+fn help_and_version_go_to_standard_output() {
+    let (status, out, err) = fw(&["--help"]);
+    assert_eq!((status, err.as_str()), (OK, ""));
+    assert!(out.contains("stoplist"));
+    assert!(out.contains("Print the pipe schedule of one stop"));
+    let (status, out, _) = fw(&["--version"]);
+    assert_eq!(status, OK);
+    assert_eq!(out, format!("fluewright {}\n", env!("CARGO_PKG_VERSION")));
+}
+
+#[test]
+fn the_binary_exits_with_the_status() {
+    let bin = env!("CARGO_BIN_EXE_fluewright");
+    let ok = Command::new(bin)
+        .args(["stoplist", &spec()])
+        .output()
+        .unwrap();
+    assert_eq!(ok.status.code(), Some(OK));
+    assert!(String::from_utf8_lossy(&ok.stdout).starts_with("St Aidan, Lowfield\n"));
+    let bad = Command::new(bin)
+        .args(["stoplist", "no-such.toml"])
+        .output()
+        .unwrap();
+    assert_eq!(bad.status.code(), Some(FAILED));
+    let usage = Command::new(bin).output().unwrap();
+    assert_eq!(usage.status.code(), Some(USAGE));
+}

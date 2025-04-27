@@ -1,0 +1,20 @@
+[organ]
+name = "x"
+
+[[division]]
+name = "Great"
+
+[[division.stop]]
+name = "Principal"
+footage = "8'"
+
+[[division.mixture]]
+name = "Mixture IV"
+scale = "-1 HT"
+cut_up = "2/7"
+breaks = [
+  { from = "C", ranks = ["1 1/3'", "1'", "2/3'", "1/2'"] },
+  { from = "c", ranks = ["2'", "1 1/3'", "1'", "2/3'"] },
+  { from = "c'", ranks = ["2 2/3'", "2'", "1 1/3'", "1'"] },
+  { from = "c''", ranks = ["4'", "2 2/3'", "2'", "1 1/3'"] },
+]
