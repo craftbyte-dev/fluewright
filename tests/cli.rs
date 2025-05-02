@@ -145,3 +145,51 @@ fn the_binary_exits_with_the_status() {
     let usage = Command::new(bin).output().unwrap();
     assert_eq!(usage.status.code(), Some(USAGE));
 }
+
+#[test]
+fn tuning_card_for_a_named_temperament() {
+    let (status, out, err) = fw(&["tune", "--temperament", "werckmeister iii"]);
+    assert_eq!((status, err.as_str()), (OK, ""));
+    golden("tune-werckmeister.txt", &out);
+}
+
+#[test]
+fn tuning_card_from_a_specification_with_a_pitch_override() {
+    let (status, out, _) = fw(&["tune", "--spec", &spec(), "-p", "430", "--from", "c'"]);
+    assert_eq!(status, OK);
+    let first = out.lines().next().unwrap();
+    assert_eq!(first, "werckmeister iii, a' = 430 Hz, bearing from c'");
+    let a = out.lines().find(|l| l.starts_with("a' ")).unwrap();
+    assert!(a.contains(" 430.000 "), "{a}");
+    assert!(a.ends_with("  +0.0c"), "{a}");
+    let (_, plain, _) = fw(&["tune", "--spec", &spec()]);
+    assert!(plain.starts_with("werckmeister iii, a' = 415 Hz, bearing from f\n"));
+}
+
+#[test]
+fn tuning_mistakes_are_reported() {
+    for (args, want) in [
+        (
+            vec!["tune", "-t", "bossart"],
+            "fluewright: no temperament is called \"bossart\"\n",
+        ),
+        (
+            vec!["tune", "-p", "512"],
+            "fluewright: a' = 512 is outside 380 to 480 hertz\n",
+        ),
+        (
+            vec!["tune", "--from", "h"],
+            "fluewright: \"h\" does not start with a note letter\n",
+        ),
+        (
+            vec!["tune", "--from", "c''''''"],
+            "fluewright: a bearing cannot start as high as c''''''\n",
+        ),
+    ] {
+        let (status, out, err) = fw(&args);
+        assert_eq!((status, out.as_str()), (FAILED, ""), "{args:?}");
+        assert_eq!(err, want);
+    }
+    let (status, _, _) = fw(&["tune", "-p", "high"]);
+    assert_eq!(status, USAGE);
+}

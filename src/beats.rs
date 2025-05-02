@@ -102,11 +102,12 @@ impl fmt::Display for Interval {
         } else {
             format!("{:.2} wide", self.beats)
         };
+        // Round before printing so a pure interval does not show as -0.00.
+        let from_pure = (self.from_pure * 100.0).round() / 100.0 + 0.0;
         write!(
             f,
-            "{lower:<5} {upper:<5} {:<12} {:+7.2}c  {feel}",
-            self.name(),
-            self.from_pure
+            "{lower:<5} {upper:<5} {:<12} {from_pure:+7.2}c  {feel}",
+            self.name()
         )
     }
 }

@@ -1,0 +1,44 @@
+werckmeister iii, a' = 440 Hz, bearing from f
+
+note        Hz  from equal  from A
+f       175.603       -2.0c   +9.8c
+f#      184.997      -11.7c   +0.0c
+g       196.885       -3.9c   +7.8c
+g#      208.122       -7.8c   +3.9c
+a       220.000      -11.7c   +0.0c
+a#      234.137       -3.9c   +7.8c
+b       247.500       -7.8c   +3.9c
+c'      263.404       +0.0c  +11.7c
+c#'     277.496       -9.8c   +2.0c
+d'      294.329       -7.8c   +3.9c
+d#'     312.183       -5.9c   +5.9c
+e'      330.000       -9.8c   +2.0c
+f'      351.206       -2.0c   +9.8c
+
+bearing
+  1  g     c'    fourth         +5.87c  2.67 wide
+  2  g     d'    fifth          -5.87c  2.00 narrow
+  3  a     d'    fourth         +5.87c  2.99 wide
+  4  a     e'    fifth          +0.00c  pure
+  5  b     e'    fourth         +0.00c  pure
+  6  f#    b     fourth         +5.87c  2.51 wide
+  7  f#    c#'   fifth          +0.00c  pure
+  8  g#    c#'   fourth         +0.00c  pure
+  9  g#    d#'   fifth          +0.00c  pure
+ 10  a#    d#'   fourth         +0.00c  pure
+ 11  a#    f'    fifth          +0.00c  pure
+ 12  c'    f'    fourth         +0.00c  pure
+
+check thirds
+     f     a     major third    +3.91c  1.99 wide
+     f#    a#    major third   +21.51c  11.56 wide
+     g     b     major third    +9.78c  5.57 wide
+     g#    c'    major third   +21.51c  13.01 wide
+     a     c#'   major third   +15.64c  9.98 wide
+     a#    d'    major third    +9.78c  6.63 wide
+     b     d#'   major third   +15.64c  11.23 wide
+     c'    e'    major third    +3.91c  2.98 wide
+     c#'   f'    major third   +21.51c  17.34 wide
+     d'    f#'   major third    +9.78c  8.33 wide
+     d#'   g'    major third   +15.64c  14.17 wide
+     e'    g#'   major third   +15.64c  14.97 wide

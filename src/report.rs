@@ -3,7 +3,9 @@
 
 use std::fmt::Write;
 
+use crate::beats::{bearing, thirds};
 use crate::mixture::{Mixture, MixtureError};
+use crate::pitch::Note;
 use crate::rank::{PipeSpec, RankError, Tuning};
 use crate::scale::Scale;
 use crate::spec::{Division, Organ, Stop};
@@ -169,6 +171,39 @@ pub fn temperaments() -> String {
             write!(out, "{tenths:>6.1}").unwrap();
         }
         writeln!(out).unwrap();
+    }
+    out
+}
+
+/// A tuning card: the bearing octave note by note, the order to set it
+/// in with the beats to count, and the thirds to check it by.
+pub fn tuning_card(t: &Temperament, a4: f64, low: Note) -> String {
+    let mut out = String::new();
+    writeln!(out, "{}, a' = {a4} Hz, bearing from {low}", t.name()).unwrap();
+    writeln!(out).unwrap();
+    writeln!(out, "note        Hz  from equal  from A").unwrap();
+    for n in Note::range(low, low.transpose(12).expect("an octave above the bearing")) {
+        let pc = n.pitch_class();
+        let tidy = |c: f64| (c * 10.0).round() / 10.0 + 0.0;
+        writeln!(
+            out,
+            "{:<6} {:>8.3} {:>+10.1}c {:>+6.1}c",
+            n.to_string(),
+            t.frequency(n, a4),
+            tidy(t.deviation(pc)),
+            tidy(t.deviation_from_a(pc))
+        )
+        .unwrap();
+    }
+    writeln!(out).unwrap();
+    writeln!(out, "bearing").unwrap();
+    for (i, step) in bearing(t, a4, low).iter().enumerate() {
+        writeln!(out, "{:>3}  {step}", i + 1).unwrap();
+    }
+    writeln!(out).unwrap();
+    writeln!(out, "check thirds").unwrap();
+    for third in thirds(t, a4, low) {
+        writeln!(out, "     {third}").unwrap();
     }
     out
 }

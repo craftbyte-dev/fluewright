@@ -6,8 +6,11 @@ use std::path::PathBuf;
 
 use clap::{Parser, Subcommand};
 
+use crate::pitch::Note;
+use crate::rank::Tuning;
 use crate::report;
 use crate::spec::{Division, Organ};
+use crate::temperament::Temperament;
 
 /// The command ran.
 pub const OK: i32 = 0;
@@ -45,6 +48,21 @@ enum Command {
     },
     /// List the temperaments known by name, with their deviations
     Temperaments,
+    /// Print a tuning card: the bearing, its beats and the check thirds
+    Tune {
+        /// Take the temperament and pitch from this specification
+        #[arg(long)]
+        spec: Option<PathBuf>,
+        /// A temperament by name, overriding the specification
+        #[arg(long, short)]
+        temperament: Option<String>,
+        /// The pitch of a' in hertz, overriding the specification
+        #[arg(long, short)]
+        pitch: Option<f64>,
+        /// The bottom note of the bearing octave
+        #[arg(long, default_value = "f")]
+        from: String,
+    },
 }
 
 /// Something the command could not do.
@@ -121,6 +139,36 @@ fn execute(command: Command, out: &mut dyn Write) -> Result<(), Failure> {
             }
         }
         Command::Temperaments => write!(out, "{}", report::temperaments())?,
+        Command::Tune {
+            spec,
+            temperament,
+            pitch,
+            from,
+        } => {
+            let mut tuning = match spec {
+                Some(path) => Organ::load(&path)?.tuning,
+                None => Tuning::default(),
+            };
+            if let Some(name) = temperament {
+                tuning.temperament = Temperament::named(&name)
+                    .ok_or_else(|| Failure(format!("no temperament is called {name:?}")))?;
+            }
+            if let Some(a4) = pitch {
+                if !(380.0..=480.0).contains(&a4) {
+                    return Err(Failure(format!("a' = {a4} is outside 380 to 480 hertz")));
+                }
+                tuning.a4 = a4;
+            }
+            let low: Note = from.parse()?;
+            if low.transpose(19).is_none() {
+                return Err(Failure(format!("a bearing cannot start as high as {low}")));
+            }
+            write!(
+                out,
+                "{}",
+                report::tuning_card(&tuning.temperament, tuning.a4, low)
+            )?;
+        }
     }
     Ok(())
 }
