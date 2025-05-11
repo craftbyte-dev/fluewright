@@ -59,28 +59,15 @@ impl fmt::Display for Compass {
 }
 
 /// A compass that could not be read.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ParseCompassError {
+    #[error("cannot read {0:?} as a compass; write it like C-g'''")]
     Malformed(String),
+    #[error(transparent)]
     Note(ParseNoteError),
+    #[error("the compass {0} runs downwards")]
     Backwards(String),
 }
-
-impl fmt::Display for ParseCompassError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            ParseCompassError::Malformed(s) => {
-                write!(f, "cannot read {s:?} as a compass; write it like C-g'''")
-            }
-            ParseCompassError::Note(e) => e.fmt(f),
-            ParseCompassError::Backwards(s) => {
-                write!(f, "the compass {s} runs downwards")
-            }
-        }
-    }
-}
-
-impl std::error::Error for ParseCompassError {}
 
 impl FromStr for Compass {
     type Err = ParseCompassError;
@@ -228,29 +215,12 @@ pub struct PipeSpec {
 }
 
 /// Why a rank cannot be made over a compass.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, thiserror::Error)]
 pub enum RankError {
     /// The pipe for this key would sound above the highest note.
+    #[error("the pipe for {key} would sound above the top of the range")]
     TooHigh { key: Note },
     /// The pipe for this key is too wide to have any speaking length.
+    #[error("the pipe for {key} is too wide at {diameter:.1}mm to speak at its pitch")]
     TooWide { key: Note, diameter: f64 },
 }
-
-impl fmt::Display for RankError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            RankError::TooHigh { key } => {
-                write!(
-                    f,
-                    "the pipe for {key} would sound above the top of the range"
-                )
-            }
-            RankError::TooWide { key, diameter } => write!(
-                f,
-                "the pipe for {key} is too wide at {diameter:.1}mm to speak at its pitch"
-            ),
-        }
-    }
-}
-
-impl std::error::Error for RankError {}

@@ -43,20 +43,9 @@ impl fmt::Display for Pressure {
 }
 
 /// A pressure that could not be read.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("cannot read {0:?} as a wind pressure; write 75mm, 3in, 735Pa or 7.4mbar")]
 pub struct ParsePressureError(pub String);
-
-impl fmt::Display for ParsePressureError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "cannot read {:?} as a wind pressure; write 75mm, 3in, 735Pa or 7.4mbar",
-            self.0
-        )
-    }
-}
-
-impl std::error::Error for ParsePressureError {}
 
 impl FromStr for Pressure {
     type Err = ParsePressureError;

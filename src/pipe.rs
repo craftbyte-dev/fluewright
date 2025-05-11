@@ -64,16 +64,9 @@ impl fmt::Display for Construction {
 }
 
 /// A construction that could not be read.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("{0:?} is neither open nor stopped")]
 pub struct ParseConstructionError(pub String);
-
-impl fmt::Display for ParseConstructionError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{:?} is neither open nor stopped", self.0)
-    }
-}
-
-impl std::error::Error for ParseConstructionError {}
 
 impl FromStr for Construction {
     type Err = ParseConstructionError;

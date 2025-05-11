@@ -102,28 +102,17 @@ impl fmt::Display for Note {
 }
 
 /// Why a note name could not be read.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ParseNoteError {
+    #[error("empty note name")]
     Empty,
+    #[error("{0:?} does not start with a note letter")]
     BadLetter(String),
+    #[error("cannot read the octave of {0:?}")]
     BadOctave(String),
+    #[error("key {0} is outside {LOWEST} to {HIGHEST}", LOWEST = LOWEST, HIGHEST = HIGHEST)]
     OutOfRange(i32),
 }
-
-impl fmt::Display for ParseNoteError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            ParseNoteError::Empty => write!(f, "empty note name"),
-            ParseNoteError::BadLetter(s) => write!(f, "{s:?} does not start with a note letter"),
-            ParseNoteError::BadOctave(s) => write!(f, "cannot read the octave of {s:?}"),
-            ParseNoteError::OutOfRange(n) => {
-                write!(f, "key {n} is outside {LOWEST} to {HIGHEST}")
-            }
-        }
-    }
-}
-
-impl std::error::Error for ParseNoteError {}
 
 impl FromStr for Note {
     type Err = ParseNoteError;

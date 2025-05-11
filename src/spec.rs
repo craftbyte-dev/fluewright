@@ -142,7 +142,8 @@ pub struct Stop {
 }
 
 /// What is wrong with a specification, and where.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("{}", self.describe())]
 pub struct SpecError {
     /// The file, when the specification was read from one.
     pub file: Option<String>,
@@ -152,20 +153,19 @@ pub struct SpecError {
     pub message: String,
 }
 
-impl fmt::Display for SpecError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if let Some(file) = &self.file {
-            write!(f, "{file}: ")?;
-        }
+impl SpecError {
+    fn describe(&self) -> String {
+        let file = self
+            .file
+            .as_ref()
+            .map_or(String::new(), |f| format!("{f}: "));
         if self.place.is_empty() {
-            write!(f, "{}", self.message)
+            format!("{file}{}", self.message)
         } else {
-            write!(f, "{}: {}", self.place, self.message)
+            format!("{file}{}: {}", self.place, self.message)
         }
     }
 }
-
-impl std::error::Error for SpecError {}
 
 fn error(place: &str, field: &str, err: impl fmt::Display) -> SpecError {
     SpecError {

@@ -143,33 +143,20 @@ impl fmt::Display for Scale {
 }
 
 /// Why a scale could not be read.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, thiserror::Error)]
 pub enum ParseScaleError {
+    #[error(
+        "cannot read {0:?} as a scale; write normal, normal +2, -1.5 HT \
+         or 148mm halving on 17"
+    )]
     Malformed(String),
+    #[error(transparent)]
     Length(ParseLengthError),
+    #[error("a scale must halve somewhere from the 9th to the 30th pipe, not the {0}th")]
     Halving(f64),
+    #[error("bad scale table: {0}")]
     Table(String),
 }
-
-impl fmt::Display for ParseScaleError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            ParseScaleError::Malformed(s) => write!(
-                f,
-                "cannot read {s:?} as a scale; write normal, normal +2, -1.5 HT \
-                 or 148mm halving on 17"
-            ),
-            ParseScaleError::Length(e) => e.fmt(f),
-            ParseScaleError::Halving(n) => write!(
-                f,
-                "a scale must halve somewhere from the 9th to the 30th pipe, not the {n}th"
-            ),
-            ParseScaleError::Table(why) => write!(f, "bad scale table: {why}"),
-        }
-    }
-}
-
-impl std::error::Error for ParseScaleError {}
 
 impl FromStr for Scale {
     type Err = ParseScaleError;

@@ -66,63 +66,33 @@ pub struct Break {
 }
 
 /// Why a mixture's composition is not one that can be made.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, thiserror::Error)]
 pub enum MixtureError {
+    #[error("a mixture needs at least one section")]
     NoSections,
+    #[error("the section from {0} has no ranks")]
     EmptySection(Note),
     /// The first section starts above the bottom of the compass.
-    StartsLate {
-        from: Note,
-        low: Note,
-    },
+    #[error("the first section starts at {from}, above the bottom key {low}")]
+    StartsLate { from: Note, low: Note },
     /// A section starts at or below the one before it.
+    #[error("the section from {0} does not start above the one before")]
     OutOfOrder(Note),
     /// A section repeats a footage or does not list the longest first.
+    #[error("the section from {0} must list each footage once, longest first")]
     Order(Note),
     /// A rank would sound above the top of the range before it breaks.
-    TooHigh {
-        footage: Footage,
-        key: Note,
-    },
+    #[error(
+        "the {footage} rank would sound above the top of the range at {key}; \
+         break it back lower"
+    )]
+    TooHigh { footage: Footage, key: Note },
     /// Only position based scales work for ranks of changing footage.
+    #[error("a mixture scale must be the normal scale or so many half tones from it")]
     Scale,
+    #[error(transparent)]
     Rank(RankError),
 }
-
-impl fmt::Display for MixtureError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            MixtureError::NoSections => write!(f, "a mixture needs at least one section"),
-            MixtureError::EmptySection(n) => write!(f, "the section from {n} has no ranks"),
-            MixtureError::StartsLate { from, low } => write!(
-                f,
-                "the first section starts at {from}, above the bottom key {low}"
-            ),
-            MixtureError::OutOfOrder(n) => {
-                write!(
-                    f,
-                    "the section from {n} does not start above the one before"
-                )
-            }
-            MixtureError::Order(n) => write!(
-                f,
-                "the section from {n} must list each footage once, longest first"
-            ),
-            MixtureError::TooHigh { footage, key } => write!(
-                f,
-                "the {footage} rank would sound above the top of the range at {key}; \
-                 break it back lower"
-            ),
-            MixtureError::Scale => write!(
-                f,
-                "a mixture scale must be the normal scale or so many half tones from it"
-            ),
-            MixtureError::Rank(e) => e.fmt(f),
-        }
-    }
-}
-
-impl std::error::Error for MixtureError {}
 
 /// A number of ranks in Roman numerals, as engraved on a mixture knob.
 pub fn roman(n: usize) -> String {

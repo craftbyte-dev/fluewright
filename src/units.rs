@@ -1,26 +1,13 @@
 //! Lengths as pipe makers write them: millimetres in most shops, inches
 //! in the older English and American ones.
 
-use std::fmt;
-
 /// Millimetres in an inch.
 pub const INCH: f64 = 25.4;
 
 /// A length that could not be read.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("cannot read {0:?} as a length; write 155.5mm, 15.5cm, 6 1/8in or 6.125\"")]
 pub struct ParseLengthError(pub String);
-
-impl fmt::Display for ParseLengthError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "cannot read {:?} as a length; write 155.5mm, 15.5cm, 6 1/8in or 6.125\"",
-            self.0
-        )
-    }
-}
-
-impl std::error::Error for ParseLengthError {}
 
 /// Reads a positive length and gives it in millimetres. A bare number is
 /// millimetres. Inches may be written with a fraction, `6 1/8in`.

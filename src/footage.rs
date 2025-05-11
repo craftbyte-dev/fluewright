@@ -171,31 +171,17 @@ impl fmt::Display for Footage {
 }
 
 /// Why a footage could not be read.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ParseFootageError {
+    #[error("empty footage")]
     Empty,
+    #[error("a footage cannot be zero")]
     Zero,
+    #[error("{0} feet is longer than the {LONGEST} foot limit", LONGEST = LONGEST)]
     TooLong(String),
+    #[error("cannot read {0:?} as a footage; write it like 8', 2 2/3' or 1-3/5'")]
     Malformed(String),
 }
-
-impl fmt::Display for ParseFootageError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            ParseFootageError::Empty => write!(f, "empty footage"),
-            ParseFootageError::Zero => write!(f, "a footage cannot be zero"),
-            ParseFootageError::TooLong(s) => {
-                write!(f, "{s} feet is longer than the {LONGEST} foot limit")
-            }
-            ParseFootageError::Malformed(s) => write!(
-                f,
-                "cannot read {s:?} as a footage; write it like 8', 2 2/3' or 1-3/5'"
-            ),
-        }
-    }
-}
-
-impl std::error::Error for ParseFootageError {}
 
 impl FromStr for Footage {
     type Err = ParseFootageError;

@@ -6,8 +6,6 @@
 //! A temperament that leaves one fifth to take whatever is left over (the
 //! wolf of meantone, or of Pythagorean tuning) says so with a rest.
 
-use std::fmt;
-
 use crate::pitch::Note;
 
 /// A pure fifth, 3:2, in cents.
@@ -57,29 +55,15 @@ pub struct Temperament {
 }
 
 /// Why a set of fifths is not a temperament.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, thiserror::Error)]
 pub enum TemperamentError {
     /// The narrowings do not add up to the Pythagorean comma.
+    #[error("the circle of fifths does not close: {left_over:+.3} cents left over")]
     DoesNotClose { left_over: f64 },
     /// More than one fifth was left to take the rest.
+    #[error("only one fifth can take what is left over")]
     TwoRests,
 }
-
-impl fmt::Display for TemperamentError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            TemperamentError::DoesNotClose { left_over } => write!(
-                f,
-                "the circle of fifths does not close: {left_over:+.3} cents left over"
-            ),
-            TemperamentError::TwoRests => {
-                write!(f, "only one fifth can take what is left over")
-            }
-        }
-    }
-}
-
-impl std::error::Error for TemperamentError {}
 
 impl Temperament {
     /// A temperament from the narrowing of each fifth in cents, `None`
@@ -229,20 +213,9 @@ pub fn parse_fifth(text: &str) -> Result<Option<f64>, ParseFifthError> {
 }
 
 /// A fifth that could not be read.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("cannot read {0:?} as a fifth; write 1/4 PC, 1/6 SC, schisma, pure, 2.5c or rest")]
 pub struct ParseFifthError(pub String);
-
-impl fmt::Display for ParseFifthError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "cannot read {:?} as a fifth; write 1/4 PC, 1/6 SC, schisma, pure, 2.5c or rest",
-            self.0
-        )
-    }
-}
-
-impl std::error::Error for ParseFifthError {}
 
 /// The temperaments known by name, in the order they are listed.
 pub const NAMES: [&str; 9] = [
@@ -362,21 +335,12 @@ fn canonical(name: &str) -> Option<&'static str> {
 }
 
 /// Why a written temperament is not one.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, thiserror::Error)]
 pub enum WrittenError {
+    #[error("a temperament has 12 fifths, not {0}")]
     Count(usize),
+    #[error(transparent)]
     Fifth(ParseFifthError),
+    #[error(transparent)]
     Circle(TemperamentError),
 }
-
-impl fmt::Display for WrittenError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            WrittenError::Count(n) => write!(f, "a temperament has 12 fifths, not {n}"),
-            WrittenError::Fifth(e) => e.fmt(f),
-            WrittenError::Circle(e) => e.fmt(f),
-        }
-    }
-}
-
-impl std::error::Error for WrittenError {}

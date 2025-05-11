@@ -10,4 +10,5 @@ publish = false
 [dependencies]
 clap = { version = "4.5.27", default-features = false, features = ["std", "derive", "help", "usage", "error-context"] }
 serde = { version = "1.0.217", features = ["derive"] }
+thiserror = "2.0.11"
 toml = "0.8.20"

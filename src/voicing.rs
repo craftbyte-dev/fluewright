@@ -37,20 +37,9 @@ pub fn parse_part(text: &str) -> Result<f64, ParsePartError> {
 }
 
 /// A part that could not be read.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("cannot read {0:?} as a part; write a fraction such as 1/4 or 2/9")]
 pub struct ParsePartError(pub String);
-
-impl fmt::Display for ParsePartError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "cannot read {:?} as a part; write a fraction such as 1/4 or 2/9",
-            self.0
-        )
-    }
-}
-
-impl std::error::Error for ParsePartError {}
 
 /// The proportions of a mouth.
 #[derive(Debug, Clone, Copy, PartialEq)]
