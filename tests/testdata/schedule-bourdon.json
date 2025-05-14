@@ -1,0 +1,318 @@
+{
+  "organ": "St Aidan, Lowfield",
+  "division": "Pedal",
+  "stop": "Bourdon",
+  "size": "16'",
+  "construction": "stopped",
+  "scale": "190mm halving on 19",
+  "compass": "C-f'",
+  "wind_mm": 76.2,
+  "tuning": {
+    "temperament": "werckmeister iii",
+    "a4": 415.0,
+    "celsius": 16.0,
+    "mutations": "pure"
+  },
+  "pipes": [
+    {
+      "key": "C",
+      "midi": 36,
+      "hz": 31.055,
+      "length_mm": 2592.1,
+      "diameter_mm": 190.0,
+      "mouth_mm": 149.2,
+      "cut_up_mm": 37.3,
+      "half_tones": -7.37
+    },
+    {
+      "key": "C#",
+      "midi": 37,
+      "hz": 32.716,
+      "length_mm": 2458.5,
+      "diameter_mm": 182.8,
+      "mouth_mm": 143.6,
+      "cut_up_mm": 35.9,
+      "half_tones": -7.26
+    },
+    {
+      "key": "D",
+      "midi": 38,
+      "hz": 34.701,
+      "length_mm": 2315.0,
+      "diameter_mm": 175.9,
+      "mouth_mm": 138.2,
+      "cut_up_mm": 34.5,
+      "half_tones": -7.15
+    },
+    {
+      "key": "D#",
+      "midi": 39,
+      "hz": 36.806,
+      "length_mm": 2179.9,
+      "diameter_mm": 169.3,
+      "mouth_mm": 132.9,
+      "cut_up_mm": 33.2,
+      "half_tones": -7.04
+    },
+    {
+      "key": "E",
+      "midi": 40,
+      "hz": 38.906,
+      "length_mm": 2060.0,
+      "diameter_mm": 162.9,
+      "mouth_mm": 127.9,
+      "cut_up_mm": 32.0,
+      "half_tones": -6.93
+    },
+    {
+      "key": "F",
+      "midi": 41,
+      "hz": 41.406,
+      "length_mm": 1932.7,
+      "diameter_mm": 156.7,
+      "mouth_mm": 123.1,
+      "cut_up_mm": 30.8,
+      "half_tones": -6.82
+    },
+    {
+      "key": "F#",
+      "midi": 42,
+      "hz": 43.622,
+      "length_mm": 1832.9,
+      "diameter_mm": 150.8,
+      "mouth_mm": 118.4,
+      "cut_up_mm": 29.6,
+      "half_tones": -6.71
+    },
+    {
+      "key": "G",
+      "midi": 43,
+      "hz": 46.425,
+      "length_mm": 1719.5,
+      "diameter_mm": 145.1,
+      "mouth_mm": 114.0,
+      "cut_up_mm": 28.5,
+      "half_tones": -6.6
+    },
+    {
+      "key": "G#",
+      "midi": 44,
+      "hz": 49.074,
+      "length_mm": 1624.8,
+      "diameter_mm": 139.6,
+      "mouth_mm": 109.7,
+      "cut_up_mm": 27.4,
+      "half_tones": -6.49
+    },
+    {
+      "key": "A",
+      "midi": 45,
+      "hz": 51.875,
+      "length_mm": 1535.2,
+      "diameter_mm": 134.4,
+      "mouth_mm": 105.5,
+      "cut_up_mm": 26.4,
+      "half_tones": -6.37
+    },
+    {
+      "key": "A#",
+      "midi": 46,
+      "hz": 55.208,
+      "length_mm": 1440.1,
+      "diameter_mm": 129.3,
+      "mouth_mm": 101.5,
+      "cut_up_mm": 25.4,
+      "half_tones": -6.26
+    },
+    {
+      "key": "B",
+      "midi": 47,
+      "hz": 58.359,
+      "length_mm": 1360.7,
+      "diameter_mm": 124.4,
+      "mouth_mm": 97.7,
+      "cut_up_mm": 24.4,
+      "half_tones": -6.15
+    },
+    {
+      "key": "c",
+      "midi": 48,
+      "hz": 62.11,
+      "length_mm": 1276.3,
+      "diameter_mm": 119.7,
+      "mouth_mm": 94.0,
+      "cut_up_mm": 23.5,
+      "half_tones": -6.04
+    },
+    {
+      "key": "c#",
+      "midi": 49,
+      "hz": 65.432,
+      "length_mm": 1210.2,
+      "diameter_mm": 115.2,
+      "mouth_mm": 90.5,
+      "cut_up_mm": 22.6,
+      "half_tones": -5.93
+    },
+    {
+      "key": "d",
+      "midi": 50,
+      "hz": 69.401,
+      "length_mm": 1139.2,
+      "diameter_mm": 110.8,
+      "mouth_mm": 87.0,
+      "cut_up_mm": 21.8,
+      "half_tones": -5.82
+    },
+    {
+      "key": "d#",
+      "midi": 51,
+      "hz": 73.611,
+      "length_mm": 1072.3,
+      "diameter_mm": 106.6,
+      "mouth_mm": 83.8,
+      "cut_up_mm": 20.9,
+      "half_tones": -5.71
+    },
+    {
+      "key": "e",
+      "midi": 52,
+      "hz": 77.813,
+      "length_mm": 1013.1,
+      "diameter_mm": 102.6,
+      "mouth_mm": 80.6,
+      "cut_up_mm": 20.1,
+      "half_tones": -5.6
+    },
+    {
+      "key": "f",
+      "midi": 53,
+      "hz": 82.813,
+      "length_mm": 950.0,
+      "diameter_mm": 98.7,
+      "mouth_mm": 77.5,
+      "cut_up_mm": 19.4,
+      "half_tones": -5.49
+    },
+    {
+      "key": "f#",
+      "midi": 54,
+      "hz": 87.243,
+      "length_mm": 900.8,
+      "diameter_mm": 95.0,
+      "mouth_mm": 74.6,
+      "cut_up_mm": 18.7,
+      "half_tones": -5.37
+    },
+    {
+      "key": "g",
+      "midi": 55,
+      "hz": 92.849,
+      "length_mm": 844.7,
+      "diameter_mm": 91.4,
+      "mouth_mm": 71.8,
+      "cut_up_mm": 17.9,
+      "half_tones": -5.26
+    },
+    {
+      "key": "g#",
+      "midi": 56,
+      "hz": 98.148,
+      "length_mm": 797.9,
+      "diameter_mm": 88.0,
+      "mouth_mm": 69.1,
+      "cut_up_mm": 17.3,
+      "half_tones": -5.15
+    },
+    {
+      "key": "a",
+      "midi": 57,
+      "hz": 103.75,
+      "length_mm": 753.7,
+      "diameter_mm": 84.6,
+      "mouth_mm": 66.5,
+      "cut_up_mm": 16.6,
+      "half_tones": -5.04
+    },
+    {
+      "key": "a#",
+      "midi": 58,
+      "hz": 110.417,
+      "length_mm": 706.6,
+      "diameter_mm": 81.4,
+      "mouth_mm": 64.0,
+      "cut_up_mm": 16.0,
+      "half_tones": -4.93
+    },
+    {
+      "key": "b",
+      "midi": 59,
+      "hz": 116.719,
+      "length_mm": 667.4,
+      "diameter_mm": 78.4,
+      "mouth_mm": 61.5,
+      "cut_up_mm": 15.4,
+      "half_tones": -4.82
+    },
+    {
+      "key": "c'",
+      "midi": 60,
+      "hz": 124.219,
+      "length_mm": 625.7,
+      "diameter_mm": 75.4,
+      "mouth_mm": 59.2,
+      "cut_up_mm": 14.8,
+      "half_tones": -4.71
+    },
+    {
+      "key": "c#'",
+      "midi": 61,
+      "hz": 130.865,
+      "length_mm": 593.1,
+      "diameter_mm": 72.6,
+      "mouth_mm": 57.0,
+      "cut_up_mm": 14.2,
+      "half_tones": -4.6
+    },
+    {
+      "key": "d'",
+      "midi": 62,
+      "hz": 138.803,
+      "length_mm": 558.1,
+      "diameter_mm": 69.8,
+      "mouth_mm": 54.8,
+      "cut_up_mm": 13.7,
+      "half_tones": -4.49
+    },
+    {
+      "key": "d#'",
+      "midi": 63,
+      "hz": 147.223,
+      "length_mm": 525.1,
+      "diameter_mm": 67.2,
+      "mouth_mm": 52.8,
+      "cut_up_mm": 13.2,
+      "half_tones": -4.37
+    },
+    {
+      "key": "e'",
+      "midi": 64,
+      "hz": 155.625,
+      "length_mm": 495.9,
+      "diameter_mm": 64.6,
+      "mouth_mm": 50.8,
+      "cut_up_mm": 12.7,
+      "half_tones": -4.26
+    },
+    {
+      "key": "f'",
+      "midi": 65,
+      "hz": 165.625,
+      "length_mm": 464.8,
+      "diameter_mm": 62.2,
+      "mouth_mm": 48.8,
+      "cut_up_mm": 12.2,
+      "half_tones": -4.15
+    }
+  ]
+}

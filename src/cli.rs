@@ -6,6 +6,7 @@ use std::path::PathBuf;
 
 use clap::{Parser, Subcommand};
 
+use crate::export::{Format, Schedule};
 use crate::pitch::Note;
 use crate::rank::Tuning;
 use crate::report;
@@ -45,6 +46,8 @@ enum Command {
         division: String,
         /// The stop, as named in the specification
         stop: String,
+        #[arg(long, short, value_enum, default_value_t = Format::Text)]
+        format: Format,
     },
     /// List the temperaments known by name, with their deviations
     Temperaments,
@@ -113,17 +116,26 @@ fn execute(command: Command, out: &mut dyn Write) -> Result<(), Failure> {
             spec,
             division,
             stop,
+            format,
         } => {
             let organ = Organ::load(&spec)?;
             let d = find_division(&organ, &division)?;
-            if let Some(s) = d.stop(&stop) {
-                write!(out, "{}", report::rank_schedule(d, s, &organ.tuning)?)?;
+            let text = if let Some(s) = d.stop(&stop) {
+                match format {
+                    Format::Text => report::rank_schedule(d, s, &organ.tuning)?,
+                    Format::Csv => Schedule::rank(&organ, d, s)?.to_csv(),
+                    Format::Json => Schedule::rank(&organ, d, s)?.to_json(),
+                }
             } else if let Some(m) = d
                 .mixtures
                 .iter()
                 .find(|m| m.name.eq_ignore_ascii_case(&stop))
             {
-                write!(out, "{}", report::mixture_schedule(d, m, &organ.tuning)?)?;
+                match format {
+                    Format::Text => report::mixture_schedule(d, m, &organ.tuning)?,
+                    Format::Csv => Schedule::mixture(&organ, d, m)?.to_csv(),
+                    Format::Json => Schedule::mixture(&organ, d, m)?.to_json(),
+                }
             } else {
                 let names: Vec<&str> = d
                     .stops
@@ -136,7 +148,8 @@ fn execute(command: Command, out: &mut dyn Write) -> Result<(), Failure> {
                     d.name,
                     names.join(", ")
                 )));
-            }
+            };
+            write!(out, "{text}")?;
         }
         Command::Temperaments => write!(out, "{}", report::temperaments())?,
         Command::Tune {

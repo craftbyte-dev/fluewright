@@ -2,6 +2,7 @@
 
 pub mod beats;
 pub mod cli;
+pub mod export;
 pub mod footage;
 pub mod mixture;
 pub mod pipe;

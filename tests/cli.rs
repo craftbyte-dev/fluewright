@@ -193,3 +193,62 @@ fn tuning_mistakes_are_reported() {
     let (status, _, _) = fw(&["tune", "-p", "high"]);
     assert_eq!(status, USAGE);
 }
+
+#[test]
+fn schedules_as_csv() {
+    let (status, out, err) = fw(&["schedule", &spec(), "Great", "Twelfth", "--format", "csv"]);
+    assert_eq!((status, err.as_str()), (OK, ""));
+    golden("schedule-twelfth.csv", &out);
+    let (_, mixture, _) = fw(&[
+        "schedule",
+        testdata("mixture.toml").to_str().unwrap(),
+        "Great",
+        "Mixture IV",
+        "-f",
+        "csv",
+    ]);
+    let mut lines = mixture.lines();
+    assert_eq!(
+        lines.next(),
+        Some("key,midi,hz,length_mm,diameter_mm,mouth_mm,cut_up_mm,half_tones,row,footage")
+    );
+    assert_eq!(
+        lines.next(),
+        Some("C,36,392.438,371.1,38.8,30.5,8.7,-1.00,1,1 1/3'")
+    );
+    assert_eq!(mixture.lines().count(), 1 + 224);
+}
+
+#[test]
+fn schedules_as_json() {
+    let (status, out, _) = fw(&["schedule", &spec(), "pedal", "bourdon", "-f", "json"]);
+    assert_eq!(status, OK);
+    golden("schedule-bourdon.json", &out);
+    let doc: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(doc["organ"], "St Aidan, Lowfield");
+    assert_eq!(doc["size"], "16'");
+    assert_eq!(doc["construction"], "stopped");
+    assert_eq!(doc["tuning"]["a4"], 415.0);
+    assert_eq!(doc["pipes"].as_array().unwrap().len(), 30);
+    assert_eq!(doc["pipes"][0]["key"], "C");
+    assert!(doc["pipes"][0].get("row").is_none());
+
+    let (_, mixture, _) = fw(&[
+        "schedule",
+        testdata("mixture.toml").to_str().unwrap(),
+        "Great",
+        "Mixture IV",
+        "--format=json",
+    ]);
+    let doc: serde_json::Value = serde_json::from_str(&mixture).unwrap();
+    assert_eq!(doc["size"], "IV");
+    assert_eq!(doc["pipes"][4]["row"], 1);
+    assert_eq!(doc["pipes"][4]["footage"], "1 1/3'");
+}
+
+#[test]
+fn an_unknown_format_is_a_usage_mistake() {
+    let (status, _, err) = fw(&["schedule", &spec(), "Great", "Twelfth", "-f", "xml"]);
+    assert_eq!(status, USAGE);
+    assert!(err.contains("[possible values: text, csv, json]"), "{err}");
+}

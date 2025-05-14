@@ -1,0 +1,197 @@
+//! Pipe schedules as CSV for a spreadsheet and JSON for other programs.
+
+use std::fmt::Write;
+
+use serde::Serialize;
+
+use crate::mixture::{Mixture, MixtureError, MixturePipe};
+use crate::rank::{Mutations, PipeSpec, RankError, Tuning};
+use crate::spec::{Division, Organ, Stop};
+
+/// How a schedule is written out.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, clap::ValueEnum)]
+pub enum Format {
+    /// Aligned columns for reading and printing
+    #[default]
+    Text,
+    /// One line a pipe, for a spreadsheet
+    Csv,
+    /// A document with the stop and every pipe
+    Json,
+}
+
+/// One pipe as it is exported.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Row {
+    pub key: String,
+    pub midi: i32,
+    pub hz: f64,
+    pub length_mm: f64,
+    pub diameter_mm: f64,
+    pub mouth_mm: f64,
+    pub cut_up_mm: f64,
+    pub half_tones: f64,
+    /// The mixture row, counted from 1; absent for a single rank.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub row: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub footage: Option<String>,
+}
+
+/// Rounds to `places` decimals so that exported numbers carry the
+/// precision they are good to and no floating point dust.
+fn round(value: f64, places: i32) -> f64 {
+    let scale = 10f64.powi(places);
+    (value * scale).round() / scale + 0.0
+}
+
+impl Row {
+    fn of(p: &PipeSpec) -> Row {
+        Row {
+            key: p.key.to_string(),
+            midi: p.key.midi(),
+            hz: round(p.hz, 3),
+            length_mm: round(p.length, 1),
+            diameter_mm: round(p.diameter, 1),
+            mouth_mm: round(p.mouth_width, 1),
+            cut_up_mm: round(p.cut_up, 1),
+            half_tones: round(p.half_tones, 2),
+            row: None,
+            footage: None,
+        }
+    }
+
+    fn of_mixture(p: &MixturePipe) -> Row {
+        Row {
+            row: Some(p.row + 1),
+            footage: Some(p.footage.to_string()),
+            ..Row::of(&p.pipe)
+        }
+    }
+}
+
+/// The tuning a schedule was worked out for.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct TuningInfo {
+    pub temperament: String,
+    pub a4: f64,
+    pub celsius: f64,
+    pub mutations: &'static str,
+}
+
+impl TuningInfo {
+    fn of(t: &Tuning) -> TuningInfo {
+        TuningInfo {
+            temperament: t.temperament.name().to_string(),
+            a4: t.a4,
+            celsius: t.celsius,
+            mutations: match t.mutations {
+                Mutations::Pure => "pure",
+                Mutations::Tempered => "tempered",
+            },
+        }
+    }
+}
+
+/// A whole schedule as one JSON document.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Schedule {
+    pub organ: String,
+    pub division: String,
+    pub stop: String,
+    /// The footage of a rank, or the rank count of a mixture.
+    pub size: String,
+    pub construction: String,
+    pub scale: String,
+    pub compass: String,
+    pub wind_mm: f64,
+    pub tuning: TuningInfo,
+    pub pipes: Vec<Row>,
+}
+
+impl Schedule {
+    /// The schedule of a rank stop.
+    pub fn rank(organ: &Organ, division: &Division, stop: &Stop) -> Result<Schedule, RankError> {
+        let pipes = stop.rank.schedule(&stop.compass, &organ.tuning)?;
+        Ok(Schedule {
+            organ: organ.name.clone(),
+            division: division.name.clone(),
+            stop: stop.name.clone(),
+            size: stop.rank.footage.to_string(),
+            construction: stop.rank.construction.to_string(),
+            scale: stop.rank.scale.to_string(),
+            compass: stop.compass.to_string(),
+            wind_mm: round(division.wind.mm_water(), 1),
+            tuning: TuningInfo::of(&organ.tuning),
+            pipes: pipes.iter().map(Row::of).collect(),
+        })
+    }
+
+    /// The schedule of a mixture.
+    pub fn mixture(
+        organ: &Organ,
+        division: &Division,
+        mixture: &Mixture,
+    ) -> Result<Schedule, MixtureError> {
+        let pipes = mixture.pipes(&division.compass, &organ.tuning)?;
+        Ok(Schedule {
+            organ: organ.name.clone(),
+            division: division.name.clone(),
+            stop: mixture.name.clone(),
+            size: mixture.ranks_label(),
+            construction: "open".to_string(),
+            scale: mixture.scale.to_string(),
+            compass: division.compass.to_string(),
+            wind_mm: round(division.wind.mm_water(), 1),
+            tuning: TuningInfo::of(&organ.tuning),
+            pipes: pipes.iter().map(Row::of_mixture).collect(),
+        })
+    }
+
+    pub fn to_json(&self) -> String {
+        let mut text = serde_json::to_string_pretty(self).expect("a schedule always serialises");
+        text.push('\n');
+        text
+    }
+
+    /// One header line and one line a pipe. Mixtures get the row and
+    /// footage columns as well.
+    pub fn to_csv(&self) -> String {
+        let mixture = self.pipes.iter().any(|r| r.row.is_some());
+        let mut out =
+            String::from("key,midi,hz,length_mm,diameter_mm,mouth_mm,cut_up_mm,half_tones");
+        if mixture {
+            out.push_str(",row,footage");
+        }
+        out.push('\n');
+        for r in &self.pipes {
+            write!(
+                out,
+                "{},{},{:.3},{:.1},{:.1},{:.1},{:.1},{:.2}",
+                csv_field(&r.key),
+                r.midi,
+                r.hz,
+                r.length_mm,
+                r.diameter_mm,
+                r.mouth_mm,
+                r.cut_up_mm,
+                r.half_tones
+            )
+            .unwrap();
+            if let (Some(row), Some(footage)) = (r.row, &r.footage) {
+                write!(out, ",{row},{}", csv_field(footage)).unwrap();
+            }
+            out.push('\n');
+        }
+        out
+    }
+}
+
+/// A CSV field, quoted when it holds a comma, a quote or a line break.
+pub fn csv_field(text: &str) -> String {
+    if text.contains([',', '"', '\n', '\r']) {
+        format!("\"{}\"", text.replace('"', "\"\""))
+    } else {
+        text.to_string()
+    }
+}
