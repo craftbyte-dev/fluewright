@@ -51,6 +51,16 @@ enum Command {
     },
     /// List the temperaments known by name, with their deviations
     Temperaments,
+    /// Work out the wind each stop uses and size the blower
+    Wind {
+        spec: PathBuf,
+        /// Notes held on each manual
+        #[arg(long, default_value_t = 10)]
+        notes: usize,
+        /// Notes held in the pedal
+        #[arg(long, default_value_t = 2)]
+        pedal_notes: usize,
+    },
     /// Print a tuning card: the bearing, its beats and the check thirds
     Tune {
         /// Take the temperament and pitch from this specification
@@ -152,6 +162,18 @@ fn execute(command: Command, out: &mut dyn Write) -> Result<(), Failure> {
             write!(out, "{text}")?;
         }
         Command::Temperaments => write!(out, "{}", report::temperaments())?,
+        Command::Wind {
+            spec,
+            notes,
+            pedal_notes,
+        } => {
+            let organ = Organ::load(&spec)?;
+            let chord = report::Chord {
+                manual: notes,
+                pedal: pedal_notes,
+            };
+            write!(out, "{}", report::wind(&organ, chord)?)?;
+        }
         Command::Tune {
             spec,
             temperament,

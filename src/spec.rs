@@ -88,6 +88,7 @@ struct RawMixture {
     scale: Option<String>,
     mouth: Option<String>,
     cut_up: Option<String>,
+    flue: Option<String>,
     correction: Option<f64>,
     breaks: Vec<RawSection>,
 }
@@ -108,6 +109,7 @@ struct RawStop {
     scale: Option<String>,
     mouth: Option<String>,
     cut_up: Option<String>,
+    flue: Option<String>,
     correction: Option<f64>,
     compass: Option<String>,
 }
@@ -374,8 +376,23 @@ fn division(raw: RawDivision) -> Result<Division, SpecError> {
     })
 }
 
-fn mouth(at: &str, width: Option<&str>, cut_up: Option<&str>) -> Result<Mouth, SpecError> {
+fn mouth(
+    at: &str,
+    width: Option<&str>,
+    cut_up: Option<&str>,
+    flue: Option<&str>,
+) -> Result<Mouth, SpecError> {
     let mut mouth = Mouth::default();
+    if let Some(f) = flue {
+        mouth.flue = parse_part(f).map_err(|e| error(at, "flue", e))?;
+        if mouth.flue > 0.05 {
+            return Err(error(
+                at,
+                "flue",
+                "a flue wider than a twentieth of the mouth is a slot, not a flue",
+            ));
+        }
+    }
     if let Some(m) = width {
         mouth.width = parse_part(m).map_err(|e| error(at, "mouth", e))?;
     }
@@ -416,7 +433,12 @@ fn mixture(at: &str, raw: RawMixture, compass: &Compass) -> Result<Mixture, Spec
         name: raw.name,
         sections,
         scale,
-        mouth: mouth(at, raw.mouth.as_deref(), raw.cut_up.as_deref())?,
+        mouth: mouth(
+            at,
+            raw.mouth.as_deref(),
+            raw.cut_up.as_deref(),
+            raw.flue.as_deref(),
+        )?,
         correction: correction(at, raw.correction)?,
     };
     m.check(compass).map_err(|e| error(at, "breaks", e))?;
@@ -434,7 +456,12 @@ fn stop(at: &str, raw: RawStop, division: Compass) -> Result<Stop, SpecError> {
     if let Some(s) = &raw.scale {
         rank.scale = s.parse::<Scale>().map_err(|e| error(at, "scale", e))?;
     }
-    rank.mouth = mouth(at, raw.mouth.as_deref(), raw.cut_up.as_deref())?;
+    rank.mouth = mouth(
+        at,
+        raw.mouth.as_deref(),
+        raw.cut_up.as_deref(),
+        raw.flue.as_deref(),
+    )?;
     rank.correction = correction(at, raw.correction)?;
     let compass = match &raw.compass {
         None => division,

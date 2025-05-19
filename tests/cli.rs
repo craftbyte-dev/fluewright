@@ -210,11 +210,11 @@ fn schedules_as_csv() {
     let mut lines = mixture.lines();
     assert_eq!(
         lines.next(),
-        Some("key,midi,hz,length_mm,diameter_mm,mouth_mm,cut_up_mm,half_tones,row,footage")
+        Some("key,midi,hz,length_mm,diameter_mm,mouth_mm,cut_up_mm,flue_mm,ising,flow_lpm,half_tones,row,footage")
     );
     assert_eq!(
         lines.next(),
-        Some("C,36,392.438,371.1,38.8,30.5,8.7,-1.00,1,1 1/3'")
+        Some("C,36,392.438,371.1,38.8,30.5,8.7,0.31,1.91,12.6,-1.00,1,1 1/3'")
     );
     assert_eq!(mixture.lines().count(), 1 + 224);
 }
@@ -251,4 +251,42 @@ fn an_unknown_format_is_a_usage_mistake() {
     let (status, _, err) = fw(&["schedule", &spec(), "Great", "Twelfth", "-f", "xml"]);
     assert_eq!(status, USAGE);
     assert!(err.contains("[possible values: text, csv, json]"), "{err}");
+}
+
+#[test]
+fn wind_and_the_blower() {
+    let (status, out, err) = fw(&["wind", &spec()]);
+    assert_eq!((status, err.as_str()), (OK, ""));
+    golden("wind-lowfield.txt", &out);
+    let (_, more, _) = fw(&["wind", &spec(), "--notes", "20", "--pedal-notes", "4"]);
+    assert!(more.contains("chords of 20 notes on the manuals and 4 in the pedal"));
+    let blower = |text: &str| -> f64 {
+        let line = text.lines().find(|l| l.starts_with("blower: ")).unwrap();
+        line[8..]
+            .split_whitespace()
+            .next()
+            .unwrap()
+            .parse()
+            .unwrap()
+    };
+    assert!(blower(&more) > blower(&out));
+}
+
+#[test]
+fn wind_for_a_mixture_holds_the_chord_on_every_row() {
+    let path = testdata("mixture.toml");
+    let (status, out, _) = fw(&["wind", path.to_str().unwrap(), "--notes", "1"]);
+    assert_eq!(status, OK);
+    let line = out
+        .lines()
+        .find(|l| l.trim_start().starts_with("Mixture IV"))
+        .unwrap();
+    let held: f64 = line.split_whitespace().nth(4).unwrap().parse().unwrap();
+    let organ = fluewright::spec::Organ::load(&path).unwrap();
+    let d = &organ.divisions[0];
+    let pipes = d.mixtures[0]
+        .pipes(&d.compass, &organ.tuning, d.wind)
+        .unwrap();
+    let bottom: f64 = pipes[..4].iter().map(|p| p.pipe.flow).sum();
+    assert_eq!(held, bottom.round());
 }

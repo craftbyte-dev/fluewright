@@ -4,6 +4,9 @@ use fluewright::pitch::Note;
 use fluewright::rank::{Compass, Tuning};
 use fluewright::scale::Scale;
 use fluewright::voicing::Mouth;
+use fluewright::wind::Pressure;
+
+const WIND: Pressure = Pressure::from_mm_water(75.0);
 
 fn note(s: &str) -> Note {
     s.parse().unwrap()
@@ -104,7 +107,7 @@ fn a_growing_mixture_is_labelled_with_its_range() {
 fn pipes_go_key_by_key_and_row_by_row() {
     let m = four_rank();
     let tuning = Tuning::default();
-    let pipes = m.pipes(&Compass::manual(), &tuning).unwrap();
+    let pipes = m.pipes(&Compass::manual(), &tuning, WIND).unwrap();
     assert_eq!(pipes.len(), 224);
     assert_eq!(pipes[0].row, 0);
     assert_eq!(pipes[0].footage.to_string(), "1 1/3'");
@@ -167,7 +170,7 @@ fn bad_compositions_are_refused() {
     let mut tabled = four_rank();
     tabled.scale = "150mm halving 17".parse().unwrap();
     assert_eq!(tabled.check(&compass), Err(MixtureError::Scale));
-    assert!(tabled.pipes(&compass, &Tuning::default()).is_err());
+    assert!(tabled.pipes(&compass, &Tuning::default(), WIND).is_err());
 }
 
 #[test]

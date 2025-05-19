@@ -30,6 +30,10 @@ pub struct Row {
     pub diameter_mm: f64,
     pub mouth_mm: f64,
     pub cut_up_mm: f64,
+    pub flue_mm: f64,
+    pub ising: f64,
+    /// Litres a minute while the pipe speaks.
+    pub flow_lpm: f64,
     pub half_tones: f64,
     /// The mixture row, counted from 1; absent for a single rank.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -55,6 +59,9 @@ impl Row {
             diameter_mm: round(p.diameter, 1),
             mouth_mm: round(p.mouth_width, 1),
             cut_up_mm: round(p.cut_up, 1),
+            flue_mm: round(p.flue, 2),
+            ising: round(p.ising, 2),
+            flow_lpm: round(p.flow, 1),
             half_tones: round(p.half_tones, 2),
             row: None,
             footage: None,
@@ -112,7 +119,9 @@ pub struct Schedule {
 impl Schedule {
     /// The schedule of a rank stop.
     pub fn rank(organ: &Organ, division: &Division, stop: &Stop) -> Result<Schedule, RankError> {
-        let pipes = stop.rank.schedule(&stop.compass, &organ.tuning)?;
+        let pipes = stop
+            .rank
+            .schedule(&stop.compass, &organ.tuning, division.wind)?;
         Ok(Schedule {
             organ: organ.name.clone(),
             division: division.name.clone(),
@@ -133,7 +142,7 @@ impl Schedule {
         division: &Division,
         mixture: &Mixture,
     ) -> Result<Schedule, MixtureError> {
-        let pipes = mixture.pipes(&division.compass, &organ.tuning)?;
+        let pipes = mixture.pipes(&division.compass, &organ.tuning, division.wind)?;
         Ok(Schedule {
             organ: organ.name.clone(),
             division: division.name.clone(),
@@ -159,7 +168,7 @@ impl Schedule {
     pub fn to_csv(&self) -> String {
         let mixture = self.pipes.iter().any(|r| r.row.is_some());
         let mut out =
-            String::from("key,midi,hz,length_mm,diameter_mm,mouth_mm,cut_up_mm,half_tones");
+            String::from("key,midi,hz,length_mm,diameter_mm,mouth_mm,cut_up_mm,flue_mm,ising,flow_lpm,half_tones");
         if mixture {
             out.push_str(",row,footage");
         }
@@ -167,7 +176,7 @@ impl Schedule {
         for r in &self.pipes {
             write!(
                 out,
-                "{},{},{:.3},{:.1},{:.1},{:.1},{:.1},{:.2}",
+                "{},{},{:.3},{:.1},{:.1},{:.1},{:.1},{:.2},{:.2},{:.1},{:.2}",
                 csv_field(&r.key),
                 r.midi,
                 r.hz,
@@ -175,6 +184,9 @@ impl Schedule {
                 r.diameter_mm,
                 r.mouth_mm,
                 r.cut_up_mm,
+                r.flue_mm,
+                r.ising,
+                r.flow_lpm,
                 r.half_tones
             )
             .unwrap();

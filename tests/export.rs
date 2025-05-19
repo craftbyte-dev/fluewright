@@ -44,7 +44,7 @@ fn a_schedule_carries_its_stop_and_tuning() {
     assert_eq!(c.half_tones, -4.0);
     let csv = s.to_csv();
     assert!(csv.starts_with(
-        "key,midi,hz,length_mm,diameter_mm,mouth_mm,cut_up_mm,half_tones\nC,36,65.406,"
+        "key,midi,hz,length_mm,diameter_mm,mouth_mm,cut_up_mm,flue_mm,ising,flow_lpm,half_tones\nC,36,65.406,"
     ));
     assert_eq!(csv.lines().count(), 26);
     let json: serde_json::Value = serde_json::from_str(&s.to_json()).unwrap();

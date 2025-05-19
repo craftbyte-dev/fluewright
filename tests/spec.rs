@@ -33,6 +33,7 @@ construction = "stopped"
 scale = "C 98mm, c 62mm, c' 39mm, c'' 25mm, c''' 16mm"
 mouth = "1/5"
 cut_up = "2/5"
+flue = "1/120"
 correction = 0.9
 
 [[division.stop]]
@@ -84,6 +85,7 @@ fn a_small_organ_reads() {
     assert!(matches!(sd.rank.scale, Scale::Table(_)));
     assert!(close(sd.rank.mouth.width, 0.2, 1e-12));
     assert!(close(sd.rank.mouth.cut_up, 0.4, 1e-12));
+    assert!(close(sd.rank.mouth.flue, 1.0 / 120.0, 1e-12));
     assert_eq!(sd.rank.correction, Some(0.9));
     assert_eq!(great.stop("Cornet").unwrap().compass.len(), 32);
     assert_eq!(
@@ -170,6 +172,14 @@ fn field_errors_name_the_stop_and_the_field() {
         (
             "footage = \"8'\"\ncut_up = \"x\"",
             "Great, Test: cut_up: cannot read \"x\" as a part; write a fraction such as 1/4 or 2/9",
+        ),
+        (
+            "footage = \"8'\"\nflue = \"1/10\"",
+            "Great, Test: flue: a flue wider than a twentieth of the mouth is a slot, not a flue",
+        ),
+        (
+            "footage = \"8'\"\nflue = \"thin\"",
+            "Great, Test: flue: cannot read \"thin\" as a part; write a fraction such as 1/4 or 2/9",
         ),
         (
             "footage = \"8'\"\ncorrection = 9.0",

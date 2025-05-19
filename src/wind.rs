@@ -14,11 +14,11 @@ pub const INCH_WATER: f64 = 249.088_9;
 pub struct Pressure(f64);
 
 impl Pressure {
-    pub fn from_pascals(pa: f64) -> Pressure {
+    pub const fn from_pascals(pa: f64) -> Pressure {
         Pressure(pa)
     }
 
-    pub fn from_mm_water(mm: f64) -> Pressure {
+    pub const fn from_mm_water(mm: f64) -> Pressure {
         Pressure(mm * MM_WATER)
     }
 
@@ -101,4 +101,15 @@ pub fn air_density(celsius: f64) -> f64 {
 /// The speed of the jet leaving a flue at `pressure`, in metres a second.
 pub fn jet_speed(pressure: Pressure, celsius: f64) -> f64 {
     (2.0 * pressure.pascals() / air_density(celsius)).sqrt()
+}
+
+/// The discharge coefficient of a flue slit: the jet is narrower than
+/// the slit it leaves, so less air passes than the slit area suggests.
+pub const DISCHARGE: f64 = 0.65;
+
+/// The air a flue of `flue` by `width` mm passes at `pressure`, in
+/// litres a minute.
+pub fn flow(pressure: Pressure, flue: f64, width: f64, celsius: f64) -> f64 {
+    let area = flue * width / 1e6;
+    DISCHARGE * area * jet_speed(pressure, celsius) * 60_000.0
 }

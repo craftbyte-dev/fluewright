@@ -85,6 +85,7 @@ fn mouths_are_parts_of_the_circumference() {
     let string = Mouth {
         width: 1.0 / 5.0,
         cut_up: 1.0 / 5.0,
+        ..Mouth::default()
     };
     assert!(string.width_mm(50.0) < Mouth::default().width_mm(50.0));
 }
@@ -120,4 +121,33 @@ fn speech_bands() {
     assert_eq!(Speech::Overblowing.to_string(), "overblowing");
     assert_eq!(format!("{:>6}", Speech::Slow), "  slow");
     assert_eq!(Speech::Normal.to_string(), "normal");
+}
+
+#[test]
+fn flues_are_a_hundredth_of_the_mouth_unless_set() {
+    let m = Mouth::default();
+    assert!(close(m.flue_mm(155.5), m.width_mm(155.5) / 100.0, 1e-12));
+    let thin = Mouth {
+        flue: 1.0 / 150.0,
+        ..Mouth::default()
+    };
+    assert!(thin.flue_mm(50.0) < m.flue_mm(50.0));
+}
+
+#[test]
+fn a_flue_passes_air_in_proportion_to_its_area() {
+    use fluewright::wind::{flow, DISCHARGE};
+    let p = wind("80mm");
+    let one = flow(p, 1.0, 100.0, 20.0);
+    // 100 square millimetres at 36 metres a second, less the contraction.
+    assert!(close(
+        one,
+        DISCHARGE * 1e-4 * jet_speed(p, 20.0) * 60_000.0,
+        1e-9
+    ));
+    assert!(close(one, 140.8, 0.1), "{one}");
+    assert!(close(flow(p, 2.0, 100.0, 20.0), 2.0 * one, 1e-9));
+    // Four times the pressure doubles the jet and the flow.
+    let four = Pressure::from_pascals(4.0 * p.pascals());
+    assert!(close(flow(four, 1.0, 100.0, 20.0), 2.0 * one, 1e-9));
 }

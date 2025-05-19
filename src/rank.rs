@@ -9,7 +9,8 @@ use crate::pipe::{Body, Construction};
 use crate::pitch::{Note, ParseNoteError, KEYBOARD_C};
 use crate::scale::{half_tones_against_normal, position, Scale};
 use crate::temperament::Temperament;
-use crate::voicing::Mouth;
+use crate::voicing::{ising, Mouth, Speech};
+use crate::wind::{flow, Pressure};
 
 /// The keys of a manual or pedalboard.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -168,7 +169,7 @@ impl Rank {
     /// The pipe for `key`. Scales count keys from the bottom C of the
     /// keyboard, so a rank that starts higher up, a treble cornet from
     /// middle C say, keeps the diameters it would have in a full rank.
-    pub fn pipe(&self, key: Note, tuning: &Tuning) -> Result<PipeSpec, RankError> {
+    pub fn pipe(&self, key: Note, tuning: &Tuning, wind: Pressure) -> Result<PipeSpec, RankError> {
         let index = key.interval_from(KEYBOARD_C);
         let hz = tuning
             .frequency(self.footage, key)
@@ -181,20 +182,34 @@ impl Rank {
         let length = body
             .speaking_length(hz, tuning.celsius)
             .ok_or(RankError::TooWide { key, diameter })?;
+        let mouth_width = self.mouth.width_mm(diameter);
+        let cut_up = self.mouth.cut_up_mm(diameter);
+        let flue = self.mouth.flue_mm(diameter);
         Ok(PipeSpec {
             key,
             hz,
             diameter,
             length,
-            mouth_width: self.mouth.width_mm(diameter),
-            cut_up: self.mouth.cut_up_mm(diameter),
+            mouth_width,
+            cut_up,
+            flue,
+            ising: ising(hz, wind, flue, cut_up, tuning.celsius),
+            flow: flow(wind, flue, mouth_width, tuning.celsius),
             half_tones: half_tones_against_normal(position(self.footage, index), diameter),
         })
     }
 
     /// The pipe schedule over `compass`.
-    pub fn schedule(&self, compass: &Compass, tuning: &Tuning) -> Result<Vec<PipeSpec>, RankError> {
-        compass.keys().map(|key| self.pipe(key, tuning)).collect()
+    pub fn schedule(
+        &self,
+        compass: &Compass,
+        tuning: &Tuning,
+        wind: Pressure,
+    ) -> Result<Vec<PipeSpec>, RankError> {
+        compass
+            .keys()
+            .map(|key| self.pipe(key, tuning, wind))
+            .collect()
     }
 }
 
@@ -210,8 +225,21 @@ pub struct PipeSpec {
     pub length: f64,
     pub mouth_width: f64,
     pub cut_up: f64,
+    /// The flue, mm.
+    pub flue: f64,
+    /// Ising's number on the division's wind.
+    pub ising: f64,
+    /// The wind the pipe uses while it speaks, litres a minute.
+    pub flow: f64,
     /// The diameter against the normal scale, in half tones.
     pub half_tones: f64,
+}
+
+impl PipeSpec {
+    /// How the pipe is expected to speak on its wind.
+    pub fn speech(&self) -> Speech {
+        Speech::of(self.ising)
+    }
 }
 
 /// Why a rank cannot be made over a compass.

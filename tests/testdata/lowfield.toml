@@ -21,6 +21,7 @@ construction = "stopped"
 scale = "C 98mm, c 62mm, c' 39mm, c'' 25mm, c''' 16mm"
 mouth = "1/5"
 cut_up = "2/5"
+flue = "1/120"
 correction = 0.9
 
 [[division.stop]]

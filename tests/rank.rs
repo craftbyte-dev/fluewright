@@ -4,6 +4,9 @@ use fluewright::pitch::Note;
 use fluewright::rank::{Compass, Mutations, ParseCompassError, Rank, RankError, Tuning};
 use fluewright::scale::Scale;
 use fluewright::temperament::Temperament;
+use fluewright::wind::Pressure;
+
+const WIND: Pressure = Pressure::from_mm_water(75.0);
 
 fn close(a: f64, b: f64, tol: f64) -> bool {
     (a - b).abs() <= tol
@@ -55,10 +58,10 @@ fn unison_ranks_follow_the_temperament() {
     };
     let principal = Rank::new("Principal", ft("8'"));
     let octave = Rank::new("Octave", ft("4'"));
-    let p = principal.pipe(note("e'"), &tuning).unwrap();
-    let o = octave.pipe(note("e"), &tuning).unwrap();
+    let p = principal.pipe(note("e'"), &tuning, WIND).unwrap();
+    let o = octave.pipe(note("e"), &tuning, WIND).unwrap();
     assert!(close(p.hz, o.hz, 1e-9));
-    let c = principal.pipe(note("c'"), &tuning).unwrap();
+    let c = principal.pipe(note("c'"), &tuning, WIND).unwrap();
     assert!(close(p.hz / c.hz, 1.25, 1e-9));
 }
 
@@ -72,9 +75,9 @@ fn mutations_are_pure_unless_asked_otherwise() {
     };
     let c = note("C");
     let eight = pure.temperament.frequency(c, 440.0);
-    let p = quint.pipe(c, &pure).unwrap();
+    let p = quint.pipe(c, &pure, WIND).unwrap();
     assert!(close(p.hz, eight * 3.0, 1e-9));
-    let t = quint.pipe(c, &tempered).unwrap();
+    let t = quint.pipe(c, &tempered, WIND).unwrap();
     assert!(close(
         t.hz,
         pure.temperament.frequency(note("g"), 440.0),
@@ -88,7 +91,7 @@ fn mutations_are_pure_unless_asked_otherwise() {
 fn a_principal_schedule_runs_the_compass() {
     let rank = Rank::new("Principal", ft("8'"));
     let tuning = Tuning::default();
-    let pipes = rank.schedule(&Compass::manual(), &tuning).unwrap();
+    let pipes = rank.schedule(&Compass::manual(), &tuning, WIND).unwrap();
     assert_eq!(pipes.len(), 56);
     let bottom = &pipes[0];
     assert_eq!(bottom.key, note("C"));
@@ -119,8 +122,8 @@ fn stopped_ranks_are_half_the_length() {
     gedackt.correction = Some(0.0);
     let mut open = gedackt.clone();
     open.construction = Construction::Open;
-    let g = gedackt.pipe(note("C"), &tuning).unwrap();
-    let o = open.pipe(note("C"), &tuning).unwrap();
+    let g = gedackt.pipe(note("C"), &tuning, WIND).unwrap();
+    let o = open.pipe(note("C"), &tuning, WIND).unwrap();
     assert!(close(o.length, 2.0 * g.length, 1e-9));
     assert!(g.half_tones < -10.0, "{}", g.half_tones);
 }
@@ -131,8 +134,8 @@ fn a_custom_end_correction_is_used() {
     let plain = Rank::new("Principal", ft("8'"));
     let mut long = plain.clone();
     long.correction = Some(1.0);
-    let a = plain.pipe(note("C"), &tuning).unwrap();
-    let b = long.pipe(note("C"), &tuning).unwrap();
+    let a = plain.pipe(note("C"), &tuning, WIND).unwrap();
+    let b = long.pipe(note("C"), &tuning, WIND).unwrap();
     assert!(close(b.length - a.length, 155.5 * 2.0 / 3.0, 1e-9));
 }
 
@@ -141,7 +144,7 @@ fn ranks_that_cannot_be_made_say_where() {
     let tuning = Tuning::default();
     let tiny = Rank::new("Sifflet", ft("1/8'"));
     let high = "C-c''''".parse::<Compass>().unwrap();
-    let err = tiny.schedule(&high, &tuning).unwrap_err();
+    let err = tiny.schedule(&high, &tuning, WIND).unwrap_err();
     assert!(matches!(err, RankError::TooHigh { .. }), "{err:?}");
     assert_eq!(
         err.to_string(),
@@ -150,7 +153,7 @@ fn ranks_that_cannot_be_made_say_where() {
 
     let mut fat = Rank::new("Flute", ft("1'"));
     fat.scale = "300mm halving on 30".parse().unwrap();
-    let err = fat.schedule(&Compass::manual(), &tuning).unwrap_err();
+    let err = fat.schedule(&Compass::manual(), &tuning, WIND).unwrap_err();
     match &err {
         RankError::TooWide { key, diameter } => {
             assert_eq!(*key, note("C"));
@@ -168,9 +171,38 @@ fn ranks_that_cannot_be_made_say_where() {
 fn a_treble_rank_keeps_the_diameters_of_a_full_one() {
     let tuning = Tuning::default();
     let rank = Rank::new("Cornet", ft("8'"));
-    let full = rank.schedule(&Compass::manual(), &tuning).unwrap();
-    let treble = rank.schedule(&"c'-g'''".parse().unwrap(), &tuning).unwrap();
+    let full = rank.schedule(&Compass::manual(), &tuning, WIND).unwrap();
+    let treble = rank
+        .schedule(&"c'-g'''".parse().unwrap(), &tuning, WIND)
+        .unwrap();
     assert_eq!(treble.len(), 32);
     assert_eq!(treble[0], full[24]);
     assert_eq!(treble.last(), full.last());
+}
+
+#[test]
+fn pipes_carry_their_flue_ising_and_wind() {
+    let tuning = Tuning::default();
+    let rank = Rank::new("Principal", ft("8'"));
+    let pipes = rank.schedule(&Compass::manual(), &tuning, WIND).unwrap();
+    let c = &pipes[0];
+    assert!(close(c.flue, c.mouth_width / 100.0, 1e-12));
+    let want = fluewright::voicing::ising(c.hz, WIND, c.flue, c.cut_up, 18.0);
+    assert!(close(c.ising, want, 1e-12));
+    let flow = fluewright::wind::flow(WIND, c.flue, c.mouth_width, 18.0);
+    assert!(close(c.flow, flow, 1e-12));
+    // A plain quarter cut-up with a hundredth flue overblows in the bass
+    // and is normal in the treble: the bass wants a higher cut-up.
+    use fluewright::voicing::Speech;
+    assert_eq!(c.speech(), Speech::Overblowing);
+    assert_eq!(pipes.last().unwrap().speech(), Speech::Normal);
+    for pair in pipes.windows(2) {
+        assert!(pair[1].ising < pair[0].ising);
+        assert!(pair[1].flow < pair[0].flow);
+    }
+    // More wind, faster jet, higher number.
+    let strong = rank
+        .pipe(note("c'"), &tuning, Pressure::from_mm_water(120.0))
+        .unwrap();
+    assert!(strong.ising > pipes[24].ising);
 }

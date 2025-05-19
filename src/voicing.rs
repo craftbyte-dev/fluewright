@@ -13,6 +13,9 @@ use std::fmt;
 
 use crate::wind::{jet_speed, Pressure};
 
+/// The flue as a part of the mouth width when nothing else is said.
+pub const DEFAULT_FLUE: f64 = 0.01;
+
 /// The Ising number at which a pipe speaks normally.
 pub const NORMAL_ISING: f64 = 2.0;
 
@@ -48,14 +51,19 @@ pub struct Mouth {
     pub width: f64,
     /// Cut-up as a part of the mouth width.
     pub cut_up: f64,
+    /// The flue, the slit the wind leaves by, as a part of the mouth
+    /// width: about a hundredth in most flue work.
+    pub flue: f64,
 }
 
 impl Default for Mouth {
-    /// A quarter mouth cut up a quarter: a plain principal.
+    /// A quarter mouth cut up a quarter with a flue of a hundredth: a
+    /// plain principal.
     fn default() -> Mouth {
         Mouth {
             width: 0.25,
             cut_up: 0.25,
+            flue: DEFAULT_FLUE,
         }
     }
 }
@@ -69,6 +77,11 @@ impl Mouth {
     /// The cut-up in mm of a pipe of `diameter`.
     pub fn cut_up_mm(&self, diameter: f64) -> f64 {
         self.cut_up * self.width_mm(diameter)
+    }
+
+    /// The flue in mm of a pipe of `diameter`.
+    pub fn flue_mm(&self, diameter: f64) -> f64 {
+        self.flue * self.width_mm(diameter)
     }
 }
 

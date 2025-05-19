@@ -1,0 +1,17 @@
+Wind for St Aidan, Lowfield
+chords of 10 notes on the manuals and 2 in the pedal
+
+Great  80mm
+                           every pipe        chord
+  Open Diapason              2719 l/m     1588 l/m
+  Stopped Diapason            593 l/m      321 l/m
+  Twelfth                     403 l/m      236 l/m
+  Cornet                      294 l/m      182 l/m
+  division                                2327 l/m
+
+Pedal  76mm
+                           every pipe        chord
+  Bourdon                    3693 l/m      585 l/m
+  division                                 585 l/m
+
+blower: 3.6 m3/min at 80mm, a quarter over the full organ chord of 2.9 m3/min

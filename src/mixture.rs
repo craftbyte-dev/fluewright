@@ -14,6 +14,7 @@ use crate::pitch::{Note, HIGHEST};
 use crate::rank::{Compass, PipeSpec, Rank, RankError, Tuning};
 use crate::scale::Scale;
 use crate::voicing::Mouth;
+use crate::wind::Pressure;
 
 /// The ranks sounding from one key up to the next break.
 #[derive(Debug, Clone, PartialEq)]
@@ -203,6 +204,7 @@ impl Mixture {
         &self,
         compass: &Compass,
         tuning: &Tuning,
+        wind: Pressure,
     ) -> Result<Vec<MixturePipe>, MixtureError> {
         self.check(compass)?;
         let mut out = Vec::new();
@@ -219,7 +221,7 @@ impl Mixture {
                     mouth: self.mouth,
                     correction: self.correction,
                 };
-                let pipe = rank.pipe(key, tuning).map_err(MixtureError::Rank)?;
+                let pipe = rank.pipe(key, tuning, wind).map_err(MixtureError::Rank)?;
                 out.push(MixturePipe { row, footage, pipe });
             }
         }

@@ -10,6 +10,7 @@ use crate::rank::{PipeSpec, RankError, Tuning};
 use crate::scale::Scale;
 use crate::spec::{Division, Organ, Stop};
 use crate::temperament::{Temperament, NAMES};
+use crate::voicing::Speech;
 
 /// A scale short enough for a stop list column.
 pub fn scale_label(scale: &Scale) -> String {
@@ -84,18 +85,24 @@ pub fn stoplist(organ: &Organ) -> String {
     out
 }
 
-const HEADER: &str = "key        Hz   length  diameter   mouth  cut-up      HT";
+const HEADER: &str = "key        Hz   length  diameter   mouth  cut-up   flue  ising      HT";
 
 fn pipe_line(out: &mut String, p: &PipeSpec, extra: &str) {
+    let speech = match p.speech() {
+        Speech::Normal => String::new(),
+        other => format!("  {other}"),
+    };
     writeln!(
         out,
-        "{:<6} {:>8.2} {:>8.1} {:>9.1} {:>7.1} {:>7.1} {:>+7.1}{extra}",
+        "{:<6} {:>8.2} {:>8.1} {:>9.1} {:>7.1} {:>7.1} {:>6.2} {:>6.2} {:>+7.1}{extra}{speech}",
         p.key.to_string(),
         p.hz,
         p.length,
         p.diameter,
         p.mouth_width,
         p.cut_up,
+        p.flue,
+        p.ising,
         p.half_tones
     )
     .unwrap();
@@ -107,7 +114,7 @@ pub fn rank_schedule(
     stop: &Stop,
     tuning: &Tuning,
 ) -> Result<String, RankError> {
-    let pipes = stop.rank.schedule(&stop.compass, tuning)?;
+    let pipes = stop.rank.schedule(&stop.compass, tuning, division.wind)?;
     let mut out = String::new();
     writeln!(
         out,
@@ -130,7 +137,7 @@ pub fn mixture_schedule(
     mixture: &Mixture,
     tuning: &Tuning,
 ) -> Result<String, MixtureError> {
-    let pipes = mixture.pipes(&division.compass, tuning)?;
+    let pipes = mixture.pipes(&division.compass, tuning, division.wind)?;
     let mut out = String::new();
     // Most mixtures are named with their rank count already.
     let label = mixture.ranks_label();
@@ -206,4 +213,89 @@ pub fn tuning_card(t: &Temperament, a4: f64, low: Note) -> String {
         writeln!(out, "     {third}").unwrap();
     }
     out
+}
+
+/// How many keys a player holds down when the blower is sized.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Chord {
+    pub manual: usize,
+    pub pedal: usize,
+}
+
+impl Default for Chord {
+    /// Ten notes on each manual and two in the pedal.
+    fn default() -> Chord {
+        Chord {
+            manual: 10,
+            pedal: 2,
+        }
+    }
+}
+
+/// The margin a blower is sized with over the chord it must feed.
+pub const BLOWER_MARGIN: f64 = 1.25;
+
+/// The wind every stop uses, held as a chord on its lowest keys where a
+/// demand is greatest, and the blower that would feed the full organ.
+pub fn wind(organ: &Organ, chord: Chord) -> Result<String, String> {
+    let mut out = String::new();
+    writeln!(out, "Wind for {}", organ.name).unwrap();
+    writeln!(
+        out,
+        "chords of {} notes on the manuals and {} in the pedal",
+        chord.manual, chord.pedal
+    )
+    .unwrap();
+    let mut total = 0.0;
+    let mut highest = None;
+    for d in &organ.divisions {
+        let notes = if d.name.eq_ignore_ascii_case("pedal") {
+            chord.pedal
+        } else {
+            chord.manual
+        };
+        writeln!(out).unwrap();
+        writeln!(out, "{}  {}", d.name, d.wind).unwrap();
+        writeln!(out, "  {:<22} {:>12} {:>12}", "", "every pipe", "chord").unwrap();
+        let mut division = 0.0;
+        for s in &d.stops {
+            let pipes = s
+                .rank
+                .schedule(&s.compass, &organ.tuning, d.wind)
+                .map_err(|e| format!("{}, {}: {e}", d.name, s.name))?;
+            let all: f64 = pipes.iter().map(|p| p.flow).sum();
+            let held: f64 = pipes.iter().take(notes).map(|p| p.flow).sum();
+            division += held;
+            writeln!(out, "  {:<22} {:>8.0} l/m {:>8.0} l/m", s.name, all, held).unwrap();
+        }
+        for m in &d.mixtures {
+            let pipes = m
+                .pipes(&d.compass, &organ.tuning, d.wind)
+                .map_err(|e| format!("{}, {}: {e}", d.name, m.name))?;
+            let all: f64 = pipes.iter().map(|p| p.pipe.flow).sum();
+            let last = d.compass.low.transpose(notes as i32 - 1);
+            let held: f64 = pipes
+                .iter()
+                .filter(|p| last.is_some_and(|l| p.pipe.key <= l))
+                .map(|p| p.pipe.flow)
+                .sum();
+            division += held;
+            writeln!(out, "  {:<22} {:>8.0} l/m {:>8.0} l/m", m.name, all, held).unwrap();
+        }
+        writeln!(out, "  {:<22} {:>12} {:>8.0} l/m", "division", "", division).unwrap();
+        total += division;
+        if highest.is_none_or(|h| d.wind > h) {
+            highest = Some(d.wind);
+        }
+    }
+    writeln!(out).unwrap();
+    let blower = total * BLOWER_MARGIN / 1000.0;
+    let pressure = highest.map_or(String::from("-"), |p| p.to_string());
+    writeln!(
+        out,
+        "blower: {blower:.1} m3/min at {pressure}, a quarter over the full organ chord of {:.1} m3/min",
+        total / 1000.0
+    )
+    .unwrap();
+    Ok(out)
 }
