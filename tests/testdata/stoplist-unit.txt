@@ -1,0 +1,13 @@
+Unit chamber organ
+a' = 440 Hz at 18 degrees, equal, mutations pure
+
+Manual  C-g'''  75mm
+  Principal                 8'  open     normal                   68 pipes (C-g'''')
+  Octave                    4'  open                               0 pipes from Principal
+
+Pedal  C-f'  90mm
+  Subbass                  16'  stopped  table of 3               42 pipes (C-f'')
+  Bass Flute                8'  stopped                            0 pipes from Subbass
+  Principal                 8'  open                               0 pipes from Manual, Principal
+
+110 pipes

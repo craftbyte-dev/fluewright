@@ -119,9 +119,7 @@ pub struct Schedule {
 impl Schedule {
     /// The schedule of a rank stop.
     pub fn rank(organ: &Organ, division: &Division, stop: &Stop) -> Result<Schedule, RankError> {
-        let pipes = stop
-            .rank
-            .schedule(&stop.compass, &organ.tuning, division.wind)?;
+        let pipes = organ.pipes(division, stop)?;
         Ok(Schedule {
             organ: organ.name.clone(),
             division: division.name.clone(),
@@ -129,7 +127,7 @@ impl Schedule {
             size: stop.rank.footage.to_string(),
             construction: stop.rank.construction.to_string(),
             scale: stop.rank.scale.to_string(),
-            compass: stop.compass.to_string(),
+            compass: organ.extent(division, stop).to_string(),
             wind_mm: round(division.wind.mm_water(), 1),
             tuning: TuningInfo::of(&organ.tuning),
             pipes: pipes.iter().map(Row::of).collect(),

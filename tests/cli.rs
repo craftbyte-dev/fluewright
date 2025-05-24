@@ -290,3 +290,26 @@ fn wind_for_a_mixture_holds_the_chord_on_every_row() {
     let bottom: f64 = pipes[..4].iter().map(|p| p.pipe.flow).sum();
     assert_eq!(held, bottom.round());
 }
+
+#[test]
+fn borrowed_stops_in_the_stop_list_and_schedules() {
+    let unit = testdata("unit.toml");
+    let path = unit.to_str().unwrap();
+    let (status, out, err) = fw(&["stoplist", path]);
+    assert_eq!((status, err.as_str()), (OK, ""));
+    golden("stoplist-unit.txt", &out);
+    let (status, out, _) = fw(&["schedule", path, "Pedal", "Subbass"]);
+    assert_eq!(status, OK);
+    assert!(
+        out.contains("\nextended to C-f'' for Pedal, Bass Flute 8'\n"),
+        "{out}"
+    );
+    let (_, flute, _) = fw(&["schedule", path, "Pedal", "Bass Flute"]);
+    assert!(flute.contains("\npipes of Pedal, Subbass 16'\n"), "{flute}");
+    let (_, wind, _) = fw(&["wind", path]);
+    assert!(!wind.contains("Bass Flute"));
+    let (_, json, _) = fw(&["schedule", path, "Pedal", "Subbass", "-f", "json"]);
+    let doc: serde_json::Value = serde_json::from_str(&json).unwrap();
+    assert_eq!(doc["compass"], "C-f''");
+    assert_eq!(doc["pipes"].as_array().unwrap().len(), 42);
+}

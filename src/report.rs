@@ -47,20 +47,33 @@ pub fn stoplist(organ: &Organ) -> String {
         writeln!(out).unwrap();
         writeln!(out, "{}  {}  {}", d.name, d.compass, d.wind).unwrap();
         for s in &d.stops {
-            let pipes = s.compass.len();
+            let pipes = organ.pipe_count(d, s);
             total += pipes;
-            let short = if s.compass == d.compass {
+            let extent = organ.extent(d, s);
+            let short = if let Some(b) = &s.borrow {
+                if b.division.eq_ignore_ascii_case(&d.name) {
+                    format!(" from {}", b.stop)
+                } else {
+                    format!(" from {}, {}", b.division, b.stop)
+                }
+            } else if extent == d.compass {
                 String::new()
             } else {
-                format!(" ({})", s.compass)
+                format!(" ({extent})")
+            };
+            // A borrowed stop is made like its source and has no scale of
+            // its own to show.
+            let (construction, scale) = match organ.source(s) {
+                Some((_, source)) => (source.rank.construction, String::new()),
+                None => (s.rank.construction, scale_label(&s.rank.scale)),
             };
             writeln!(
                 out,
                 "  {:<20} {:>7}  {:<8} {:<22} {:>4} pipes{short}",
                 s.name,
                 s.rank.footage.to_string(),
-                s.rank.construction,
-                scale_label(&s.rank.scale),
+                construction,
+                scale,
                 pipes
             )
             .unwrap();
@@ -109,12 +122,9 @@ fn pipe_line(out: &mut String, p: &PipeSpec, extra: &str) {
 }
 
 /// The schedule of one rank stop.
-pub fn rank_schedule(
-    division: &Division,
-    stop: &Stop,
-    tuning: &Tuning,
-) -> Result<String, RankError> {
-    let pipes = stop.rank.schedule(&stop.compass, tuning, division.wind)?;
+pub fn rank_schedule(organ: &Organ, division: &Division, stop: &Stop) -> Result<String, RankError> {
+    let tuning = &organ.tuning;
+    let pipes = organ.pipes(division, stop)?;
     let mut out = String::new();
     writeln!(
         out,
@@ -123,6 +133,27 @@ pub fn rank_schedule(
     )
     .unwrap();
     writeln!(out, "{}", tuning_line(tuning)).unwrap();
+    if let Some((from, source)) = organ.source(stop) {
+        writeln!(
+            out,
+            "pipes of {}, {} {}",
+            from.name, source.name, source.rank.footage
+        )
+        .unwrap();
+    }
+    let borrowers: Vec<String> = organ
+        .borrowers(division, stop)
+        .map(|(d, s)| format!("{}, {} {}", d.name, s.name, s.rank.footage))
+        .collect();
+    if !borrowers.is_empty() {
+        writeln!(
+            out,
+            "extended to {} for {}",
+            organ.extent(division, stop),
+            borrowers.join("; ")
+        )
+        .unwrap();
+    }
     writeln!(out).unwrap();
     writeln!(out, "{HEADER}").unwrap();
     for p in &pipes {
@@ -258,10 +289,9 @@ pub fn wind(organ: &Organ, chord: Chord) -> Result<String, String> {
         writeln!(out, "{}  {}", d.name, d.wind).unwrap();
         writeln!(out, "  {:<22} {:>12} {:>12}", "", "every pipe", "chord").unwrap();
         let mut division = 0.0;
-        for s in &d.stops {
-            let pipes = s
-                .rank
-                .schedule(&s.compass, &organ.tuning, d.wind)
+        for s in d.stops.iter().filter(|s| !s.is_borrowed()) {
+            let pipes = organ
+                .pipes(d, s)
                 .map_err(|e| format!("{}, {}: {e}", d.name, s.name))?;
             let all: f64 = pipes.iter().map(|p| p.flow).sum();
             let held: f64 = pipes.iter().take(notes).map(|p| p.flow).sum();

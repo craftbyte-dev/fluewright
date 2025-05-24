@@ -1,0 +1,36 @@
+[organ]
+name = "Unit chamber organ"
+
+[[division]]
+name = "Manual"
+compass = "C-g'''"
+
+[[division.stop]]
+name = "Principal"
+footage = "8'"
+
+[[division.stop]]
+name = "Octave"
+footage = "4'"
+borrow = "Principal"
+
+[[division]]
+name = "Pedal"
+wind = "90mm"
+
+[[division.stop]]
+name = "Subbass"
+footage = "16'"
+construction = "stopped"
+scale = "C 180mm, c 120mm, c' 78mm"
+
+[[division.stop]]
+name = "Bass Flute"
+footage = "8'"
+borrow = "Subbass"
+
+[[division.stop]]
+name = "Principal"
+footage = "8'"
+borrow = "Principal"
+borrow_division = "Manual"

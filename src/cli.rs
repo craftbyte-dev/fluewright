@@ -132,7 +132,7 @@ fn execute(command: Command, out: &mut dyn Write) -> Result<(), Failure> {
             let d = find_division(&organ, &division)?;
             let text = if let Some(s) = d.stop(&stop) {
                 match format {
-                    Format::Text => report::rank_schedule(d, s, &organ.tuning)?,
+                    Format::Text => report::rank_schedule(&organ, d, s)?,
                     Format::Csv => Schedule::rank(&organ, d, s)?.to_csv(),
                     Format::Json => Schedule::rank(&organ, d, s)?.to_json(),
                 }

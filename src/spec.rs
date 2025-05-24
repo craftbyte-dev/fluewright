@@ -27,7 +27,7 @@ use crate::footage::Footage;
 use crate::mixture::{Mixture, Section};
 use crate::pipe::Construction;
 use crate::pitch::Note;
-use crate::rank::{Compass, Mutations, Rank, Tuning};
+use crate::rank::{Compass, Mutations, PipeSpec, Rank, RankError, Tuning};
 use crate::scale::Scale;
 use crate::temperament::Temperament;
 use crate::voicing::{parse_part, Mouth};
@@ -112,6 +112,8 @@ struct RawStop {
     flue: Option<String>,
     correction: Option<f64>,
     compass: Option<String>,
+    borrow: Option<String>,
+    borrow_division: Option<String>,
 }
 
 /// A whole organ.
@@ -141,6 +143,25 @@ pub struct Stop {
     /// is a short one.
     pub compass: Compass,
     pub rank: Rank,
+    /// Where the pipes come from when the stop has none of its own.
+    pub borrow: Option<Borrow>,
+}
+
+/// A stop that plays the pipes of another rank at another octave, by
+/// extension, or at the same one, by transmission to another division.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Borrow {
+    pub division: String,
+    pub stop: String,
+    /// Semitones from the borrowing stop's key to the source rank's key:
+    /// 12 for an 8 foot taken from a 16 foot.
+    pub shift: i32,
+}
+
+impl Stop {
+    pub fn is_borrowed(&self) -> bool {
+        self.borrow.is_some()
+    }
 }
 
 /// What is wrong with a specification, and where.
@@ -239,12 +260,152 @@ impl Organ {
         if divisions.is_empty() {
             return Err(error("organ", "division", "the organ has no divisions"));
         }
-        Ok(Organ {
+        let mut organ = Organ {
             name: organ.name,
             builder: organ.builder,
             tuning,
             divisions,
+        };
+        organ.resolve_borrows()?;
+        Ok(organ)
+    }
+
+    /// Finds the source of every borrowed stop and works out its shift,
+    /// then checks that every extended rank still fits the range.
+    fn resolve_borrows(&mut self) -> Result<(), SpecError> {
+        let mut resolved = Vec::new();
+        for (di, d) in self.divisions.iter().enumerate() {
+            for (si, s) in d.stops.iter().enumerate() {
+                let Some(b) = &s.borrow else { continue };
+                let at = format!("{}, {}", d.name, s.name);
+                let from = self.division(&b.division).ok_or_else(|| {
+                    error(
+                        &at,
+                        "borrow_division",
+                        format!("there is no division called {:?}", b.division),
+                    )
+                })?;
+                let source = from.stop(&b.stop).ok_or_else(|| {
+                    error(
+                        &at,
+                        "borrow",
+                        format!("the {} has no stop called {:?}", from.name, b.stop),
+                    )
+                })?;
+                if source.is_borrowed() {
+                    return Err(error(
+                        &at,
+                        "borrow",
+                        format!("{} is itself borrowed; borrow from its source", source.name),
+                    ));
+                }
+                let ratio = s
+                    .rank
+                    .footage
+                    .harmonic()
+                    .checked_mul(source.rank.footage.harmonic().recip())
+                    .expect("footage ratios fit");
+                if !ratio.num().is_power_of_two() || !ratio.den().is_power_of_two() {
+                    return Err(error(
+                        &at,
+                        "footage",
+                        format!(
+                            "{} cannot be taken from the {} {}: only octaves can be borrowed",
+                            s.rank.footage, source.rank.footage, source.name
+                        ),
+                    ));
+                }
+                let shift = s.rank.footage.key_offset() - source.rank.footage.key_offset();
+                let top = s.compass.high.transpose(shift);
+                if top
+                    .and_then(|t| self.tuning.frequency(source.rank.footage, t))
+                    .is_none()
+                {
+                    return Err(error(
+                        &at,
+                        "footage",
+                        format!(
+                            "taken from {} the rank would run off the top of the range by {}",
+                            source.name, s.compass.high
+                        ),
+                    ));
+                }
+                resolved.push((di, si, from.name.clone(), source.name.clone(), shift));
+            }
+        }
+        for (di, si, division, stop, shift) in resolved {
+            self.divisions[di].stops[si].borrow = Some(Borrow {
+                division,
+                stop,
+                shift,
+            });
+        }
+        Ok(())
+    }
+
+    /// The stops that borrow from `source` in `division`.
+    pub fn borrowers<'a>(
+        &'a self,
+        division: &'a Division,
+        source: &'a Stop,
+    ) -> impl Iterator<Item = (&'a Division, &'a Stop)> + 'a {
+        self.stops().filter(move |(_, s)| {
+            s.borrow.as_ref().is_some_and(|b| {
+                b.division.eq_ignore_ascii_case(&division.name)
+                    && b.stop.eq_ignore_ascii_case(&source.name)
+            })
         })
+    }
+
+    /// The keys a rank needs pipes for: its own compass, stretched to
+    /// cover every stop that borrows from it.
+    pub fn extent(&self, division: &Division, stop: &Stop) -> Compass {
+        let mut low = stop.compass.low;
+        let mut high = stop.compass.high;
+        for (_, b) in self.borrowers(division, stop) {
+            let shift = b.borrow.as_ref().map_or(0, |x| x.shift);
+            if let Some(l) = b.compass.low.transpose(shift) {
+                low = low.min(l);
+            }
+            high = high.max(b.compass.high.transpose(shift).unwrap_or(high));
+        }
+        Compass { low, high }
+    }
+
+    /// The stop a borrowed stop takes its pipes from.
+    pub fn source(&self, stop: &Stop) -> Option<(&Division, &Stop)> {
+        let b = stop.borrow.as_ref()?;
+        let d = self.division(&b.division)?;
+        Some((d, d.stop(&b.stop)?))
+    }
+
+    /// The pipes a stop speaks with, key by key. A borrowed stop gets
+    /// the source rank's pipes, each listed against the key that plays it.
+    pub fn pipes(&self, division: &Division, stop: &Stop) -> Result<Vec<PipeSpec>, RankError> {
+        let Some((from, source)) = self.source(stop) else {
+            return stop
+                .rank
+                .schedule(&self.extent(division, stop), &self.tuning, division.wind);
+        };
+        let shift = stop.borrow.as_ref().map_or(0, |b| b.shift);
+        stop.compass
+            .keys()
+            .map(|key| {
+                let at = key.transpose(shift).ok_or(RankError::TooHigh { key })?;
+                let mut pipe = source.rank.pipe(at, &self.tuning, from.wind)?;
+                pipe.key = key;
+                Ok(pipe)
+            })
+            .collect()
+    }
+
+    /// How many pipes a stop has of its own.
+    pub fn pipe_count(&self, division: &Division, stop: &Stop) -> usize {
+        if stop.is_borrowed() {
+            0
+        } else {
+            self.extent(division, stop).len()
+        }
     }
 
     /// The division of this name, ignoring case.
@@ -349,7 +510,7 @@ fn division(raw: RawDivision) -> Result<Division, SpecError> {
                 "the division has two stops of this name",
             ));
         }
-        stops.push(stop(&at, s, compass)?);
+        stops.push(stop(&at, s, compass, &place)?);
     }
     let mut mixtures: Vec<Mixture> = Vec::with_capacity(raw.mixtures.len());
     for m in raw.mixtures {
@@ -445,8 +606,40 @@ fn mixture(at: &str, raw: RawMixture, compass: &Compass) -> Result<Mixture, Spec
     Ok(m)
 }
 
-fn stop(at: &str, raw: RawStop, division: Compass) -> Result<Stop, SpecError> {
+fn stop(at: &str, raw: RawStop, division: Compass, home: &str) -> Result<Stop, SpecError> {
     let footage: Footage = raw.footage.parse().map_err(|e| error(at, "footage", e))?;
+    let borrow = match (&raw.borrow, &raw.borrow_division) {
+        (None, None) => None,
+        (None, Some(_)) => {
+            return Err(error(
+                at,
+                "borrow_division",
+                "give the stop to borrow from as well",
+            ))
+        }
+        (Some(stop), d) => {
+            let own = [
+                ("construction", raw.construction.is_some()),
+                ("scale", raw.scale.is_some()),
+                ("mouth", raw.mouth.is_some()),
+                ("cut_up", raw.cut_up.is_some()),
+                ("flue", raw.flue.is_some()),
+                ("correction", raw.correction.is_some()),
+            ];
+            if let Some((field, _)) = own.iter().find(|(_, set)| *set) {
+                return Err(error(
+                    at,
+                    field,
+                    format!("a borrowed stop has the pipes of {stop}; it cannot set its own"),
+                ));
+            }
+            Some(Borrow {
+                division: d.clone().unwrap_or_else(|| home.to_string()),
+                stop: stop.clone(),
+                shift: 0,
+            })
+        }
+    };
     let mut rank = Rank::new(&raw.name, footage);
     if let Some(c) = &raw.construction {
         rank.construction = c
@@ -481,5 +674,6 @@ fn stop(at: &str, raw: RawStop, division: Compass) -> Result<Stop, SpecError> {
         name: raw.name,
         compass,
         rank,
+        borrow,
     })
 }
