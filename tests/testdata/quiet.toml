@@ -1,0 +1,12 @@
+[organ]
+name = "Quiet"
+
+[[division]]
+name = "Great"
+compass = "C-c''"
+
+[[division.stop]]
+name = "Principal"
+footage = "8'"
+cut_up = "0.29"
+flue = "1/110"

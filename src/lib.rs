@@ -1,6 +1,7 @@
 //! Scaling, tuning and pipe schedules for the flue work of a pipe organ.
 
 pub mod beats;
+pub mod check;
 pub mod cli;
 pub mod export;
 pub mod footage;

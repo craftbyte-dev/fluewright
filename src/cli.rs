@@ -6,6 +6,7 @@ use std::path::PathBuf;
 
 use clap::{Parser, Subcommand};
 
+use crate::check;
 use crate::export::{Format, Schedule};
 use crate::pitch::Note;
 use crate::rank::Tuning;
@@ -51,6 +52,8 @@ enum Command {
     },
     /// List the temperaments known by name, with their deviations
     Temperaments,
+    /// Warn about pipes that will not speak well or cannot be made
+    Check { spec: PathBuf },
     /// Work out the wind each stop uses and size the blower
     Wind {
         spec: PathBuf,
@@ -162,6 +165,18 @@ fn execute(command: Command, out: &mut dyn Write) -> Result<(), Failure> {
             write!(out, "{text}")?;
         }
         Command::Temperaments => write!(out, "{}", report::temperaments())?,
+        Command::Check { spec } => {
+            let organ = Organ::load(&spec)?;
+            let warnings = check::check(&organ);
+            for w in &warnings {
+                writeln!(out, "{w}")?;
+            }
+            match warnings.len() {
+                0 => writeln!(out, "no warnings")?,
+                1 => return Err(Failure("1 warning".into())),
+                n => return Err(Failure(format!("{n} warnings"))),
+            }
+        }
         Command::Wind {
             spec,
             notes,

@@ -313,3 +313,20 @@ fn borrowed_stops_in_the_stop_list_and_schedules() {
     assert_eq!(doc["compass"], "C-f''");
     assert_eq!(doc["pipes"].as_array().unwrap().len(), 42);
 }
+
+#[test]
+fn check_lists_warnings_and_fails_when_there_are_any() {
+    let (status, out, err) = fw(&["check", &spec()]);
+    assert_eq!(status, FAILED);
+    assert_eq!(err, "fluewright: 6 warnings\n");
+    golden("check-lowfield.txt", &out);
+    let quiet = testdata("quiet.toml");
+    let (status, out, err) = fw(&["check", quiet.to_str().unwrap()]);
+    assert_eq!(
+        (status, out.as_str(), err.as_str()),
+        (OK, "no warnings\n", "")
+    );
+    let one = testdata("one-warning.toml");
+    let (status, _, err) = fw(&["check", one.to_str().unwrap()]);
+    assert_eq!((status, err.as_str()), (FAILED, "fluewright: 1 warning\n"));
+}
