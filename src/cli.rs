@@ -54,6 +54,8 @@ enum Command {
     Temperaments,
     /// Warn about pipes that will not speak well or cannot be made
     Check { spec: PathBuf },
+    /// Estimate the sheet and weight of pipe metal for every stop
+    Metal { spec: PathBuf },
     /// Work out the wind each stop uses and size the blower
     Wind {
         spec: PathBuf,
@@ -165,6 +167,10 @@ fn execute(command: Command, out: &mut dyn Write) -> Result<(), Failure> {
             write!(out, "{text}")?;
         }
         Command::Temperaments => write!(out, "{}", report::temperaments())?,
+        Command::Metal { spec } => {
+            let organ = Organ::load(&spec)?;
+            write!(out, "{}", report::metal(&organ)?)?;
+        }
         Command::Check { spec } => {
             let organ = Organ::load(&spec)?;
             let warnings = check::check(&organ);

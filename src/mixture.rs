@@ -9,6 +9,7 @@
 use std::fmt;
 
 use crate::footage::Footage;
+use crate::metal::Making;
 use crate::pipe::Construction;
 use crate::pitch::{Note, HIGHEST};
 use crate::rank::{Compass, PipeSpec, Rank, RankError, Tuning};
@@ -32,6 +33,7 @@ pub struct Mixture {
     pub scale: Scale,
     pub mouth: Mouth,
     pub correction: Option<f64>,
+    pub making: Making,
 }
 
 /// One pipe of a mixture.

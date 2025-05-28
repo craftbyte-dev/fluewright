@@ -5,6 +5,7 @@ pub mod check;
 pub mod cli;
 pub mod export;
 pub mod footage;
+pub mod metal;
 pub mod mixture;
 pub mod pipe;
 pub mod pitch;

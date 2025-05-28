@@ -330,3 +330,17 @@ fn check_lists_warnings_and_fails_when_there_are_any() {
     let (status, _, err) = fw(&["check", one.to_str().unwrap()]);
     assert_eq!((status, err.as_str()), (FAILED, "fluewright: 1 warning\n"));
 }
+
+#[test]
+fn metal_for_every_stop_with_pipes() {
+    let (status, out, err) = fw(&["metal", &spec()]);
+    assert_eq!((status, err.as_str()), (OK, ""));
+    golden("metal-lowfield.txt", &out);
+    let unit = testdata("unit.toml");
+    let (_, out, _) = fw(&["metal", unit.to_str().unwrap()]);
+    assert!(!out.contains("Bass Flute"));
+    assert!(
+        out.contains("  Subbass                50% tin      42 pipes"),
+        "{out}"
+    );
+}

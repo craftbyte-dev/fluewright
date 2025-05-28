@@ -1,0 +1,12 @@
+Pipe metal for St Aidan, Lowfield
+
+Great
+  Open Diapason          50% tin      56 pipes   15.24 m2    194.5 kg
+  Stopped Diapason       50% tin      56 pipes    5.34 m2     48.9 kg
+  Twelfth                50% tin      56 pipes    2.15 m2     15.1 kg
+  Cornet                 50% tin      32 pipes    1.38 m2      9.2 kg
+
+Pedal
+  Bourdon                50% tin      30 pipes   18.55 m2    278.0 kg
+
+42.66 m2 of sheet, 545.7 kg of metal

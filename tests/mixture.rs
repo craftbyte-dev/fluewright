@@ -1,4 +1,5 @@
 use fluewright::footage::Footage;
+use fluewright::metal::Making;
 use fluewright::mixture::{roman, Mixture, MixtureError, Section};
 use fluewright::pitch::Note;
 use fluewright::rank::{Compass, Tuning};
@@ -29,6 +30,7 @@ fn mixture(sections: Vec<Section>) -> Mixture {
         scale: Scale::Normal { half_tones: -1.0 },
         mouth: Mouth::default(),
         correction: None,
+        making: Making::default(),
     }
 }
 

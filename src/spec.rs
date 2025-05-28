@@ -24,12 +24,14 @@ use std::path::Path;
 use serde::Deserialize;
 
 use crate::footage::Footage;
+use crate::metal::{Alloy, Making, THINNEST};
 use crate::mixture::{Mixture, Section};
 use crate::pipe::Construction;
 use crate::pitch::Note;
 use crate::rank::{Compass, Mutations, PipeSpec, Rank, RankError, Tuning};
 use crate::scale::Scale;
 use crate::temperament::Temperament;
+use crate::units::parse_mm;
 use crate::voicing::{parse_part, Mouth};
 use crate::wind::Pressure;
 
@@ -90,6 +92,8 @@ struct RawMixture {
     cut_up: Option<String>,
     flue: Option<String>,
     correction: Option<f64>,
+    alloy: Option<String>,
+    sheet: Option<String>,
     breaks: Vec<RawSection>,
 }
 
@@ -114,6 +118,8 @@ struct RawStop {
     compass: Option<String>,
     borrow: Option<String>,
     borrow_division: Option<String>,
+    alloy: Option<String>,
+    sheet: Option<String>,
 }
 
 /// A whole organ.
@@ -145,6 +151,7 @@ pub struct Stop {
     pub rank: Rank,
     /// Where the pipes come from when the stop has none of its own.
     pub borrow: Option<Borrow>,
+    pub making: Making,
 }
 
 /// A stop that plays the pipes of another rank at another octave, by
@@ -563,6 +570,25 @@ fn mouth(
     Ok(mouth)
 }
 
+fn making(at: &str, alloy: Option<&str>, sheet: Option<&str>) -> Result<Making, SpecError> {
+    let mut making = Making::default();
+    if let Some(a) = alloy {
+        making.alloy = a.parse::<Alloy>().map_err(|e| error(at, "alloy", e))?;
+    }
+    if let Some(t) = sheet {
+        let t = parse_mm(t).map_err(|e| error(at, "sheet", e))?;
+        if !(THINNEST..=6.0).contains(&t) {
+            return Err(error(
+                at,
+                "sheet",
+                format!("{t}mm is outside {THINNEST}mm to 6mm"),
+            ));
+        }
+        making.sheet = Some(t);
+    }
+    Ok(making)
+}
+
 fn correction(at: &str, value: Option<f64>) -> Result<Option<f64>, SpecError> {
     match value {
         Some(c) if !(0.0..=4.0).contains(&c) => Err(error(
@@ -601,6 +627,7 @@ fn mixture(at: &str, raw: RawMixture, compass: &Compass) -> Result<Mixture, Spec
             raw.flue.as_deref(),
         )?,
         correction: correction(at, raw.correction)?,
+        making: making(at, raw.alloy.as_deref(), raw.sheet.as_deref())?,
     };
     m.check(compass).map_err(|e| error(at, "breaks", e))?;
     Ok(m)
@@ -625,6 +652,8 @@ fn stop(at: &str, raw: RawStop, division: Compass, home: &str) -> Result<Stop, S
                 ("cut_up", raw.cut_up.is_some()),
                 ("flue", raw.flue.is_some()),
                 ("correction", raw.correction.is_some()),
+                ("alloy", raw.alloy.is_some()),
+                ("sheet", raw.sheet.is_some()),
             ];
             if let Some((field, _)) = own.iter().find(|(_, set)| *set) {
                 return Err(error(
@@ -675,5 +704,6 @@ fn stop(at: &str, raw: RawStop, division: Compass, home: &str) -> Result<Stop, S
         compass,
         rank,
         borrow,
+        making: making(at, raw.alloy.as_deref(), raw.sheet.as_deref())?,
     })
 }
