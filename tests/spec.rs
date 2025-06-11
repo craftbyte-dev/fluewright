@@ -84,8 +84,9 @@ fn a_small_organ_reads() {
     assert_eq!(sd.rank.construction, Construction::Stopped);
     assert!(matches!(sd.rank.scale, Scale::Table(_)));
     assert!(close(sd.rank.mouth.width, 0.2, 1e-12));
-    assert!(close(sd.rank.mouth.cut_up, 0.4, 1e-12));
-    assert!(close(sd.rank.mouth.flue, 1.0 / 120.0, 1e-12));
+    assert!(close(sd.rank.mouth.cut_up.bass, 0.4, 1e-12));
+    assert!(sd.rank.mouth.cut_up.is_flat());
+    assert!(close(sd.rank.mouth.flue.treble, 1.0 / 120.0, 1e-12));
     assert_eq!(sd.rank.correction, Some(0.9));
     assert_eq!(great.stop("Cornet").unwrap().compass.len(), 32);
     assert_eq!(
@@ -175,6 +176,10 @@ fn field_errors_name_the_stop_and_the_field() {
         ),
         (
             "footage = \"8'\"\nflue = \"1/10\"",
+            "Great, Test: flue: a flue wider than a twentieth of the mouth is a slot, not a flue",
+        ),
+        (
+            "footage = \"8'\"\nflue = \"1/120 to 1/15\"",
             "Great, Test: flue: a flue wider than a twentieth of the mouth is a slot, not a flue",
         ),
         (
@@ -301,7 +306,7 @@ fn mixtures_read_with_their_breaks() {
     assert_eq!(m.ranks_label(), "IV");
     assert_eq!(m.sections.len(), 4);
     assert_eq!(m.scale, Scale::Normal { half_tones: -1.0 });
-    assert!(close(m.mouth.cut_up, 2.0 / 7.0, 1e-12));
+    assert!(close(m.mouth.cut_up.at(30), 2.0 / 7.0, 1e-12));
     assert!(close(m.mouth.width, 0.25, 1e-12));
     assert_eq!(m.correction, None);
 }
@@ -349,4 +354,14 @@ fn mixture_errors_name_the_mixture() {
         assert_ne!(text, MIXTURE, "{from}");
         assert_eq!(err(&text).to_string(), want);
     }
+}
+
+#[test]
+fn graded_cut_ups_and_flues_read() {
+    let text = "[organ]\nname = \"x\"\n\n[[division]]\nname = \"Great\"\n\n[[division.stop]]\nname = \"P\"\nfootage = \"8'\"\ncut_up = \"1/3 to 1/5\"\nflue = \"1/120 to 1/90\"\n";
+    let organ = Organ::from_toml(text).unwrap();
+    let m = organ.divisions[0].stops[0].rank.mouth;
+    assert!(close(m.cut_up.bass, 1.0 / 3.0, 1e-12));
+    assert!(close(m.cut_up.treble, 0.2, 1e-12));
+    assert!(close(m.flue.treble, 1.0 / 90.0, 1e-12));
 }

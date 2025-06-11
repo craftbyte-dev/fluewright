@@ -7,10 +7,11 @@ use std::fmt;
 
 use crate::mixture::Mixture;
 use crate::pitch::Note;
+use crate::pitch::KEYBOARD_C;
 use crate::rank::PipeSpec;
 use crate::scale::Scale;
 use crate::spec::{Division, Organ, Stop};
-use crate::voicing::{cut_up_for, Speech, NORMAL_ISING};
+use crate::voicing::{cut_up_for, Speech, GRADE_TOP, NORMAL_ISING};
 
 /// The shortest speaking length a pipe maker can form and voice, in mm.
 pub const SHORTEST: f64 = 12.0;
@@ -117,6 +118,7 @@ fn speech(
     organ: &Organ,
     out: &mut Vec<Warning>,
 ) {
+    let before = out.len();
     for (kind, worst) in [(Speech::Overblowing, true), (Speech::Slow, false)] {
         let bad: Vec<&PipeSpec> = pipes.iter().filter(|p| p.speech() == kind).collect();
         let Some(first) =
@@ -146,6 +148,47 @@ fn speech(
             ),
         });
     }
+    let warned = out.len() > before;
+    if let (true, Some(low), Some(high)) = (warned, pipes.first(), pipes.last()) {
+        let (bass, treble) = graded_cut_up(low, high, division, organ);
+        out.push(Warning {
+            place: place.to_string(),
+            message: format!(
+                "try cut_up = \"{bass:.2} to {treble:.2}\" to bring both ends to Ising {NORMAL_ISING:.1}"
+            ),
+        });
+    }
+}
+
+/// The grade from C to g''' that puts the cut-up of both the lowest and
+/// the highest pipe where Ising's number is normal, drawn as a straight
+/// line through the two so that it holds for short compasses too.
+fn graded_cut_up(
+    low: &PipeSpec,
+    high: &PipeSpec,
+    division: &Division,
+    organ: &Organ,
+) -> (f64, f64) {
+    let part = |p: &PipeSpec| {
+        cut_up_for(
+            p.hz,
+            division.wind,
+            p.flue,
+            NORMAL_ISING,
+            organ.tuning.celsius,
+        ) / p.mouth_width
+    };
+    let (k0, k1) = (
+        f64::from(low.key.interval_from(KEYBOARD_C)),
+        f64::from(high.key.interval_from(KEYBOARD_C)),
+    );
+    let (p0, p1) = (part(low), part(high));
+    if k1 == k0 {
+        return (p0, p0);
+    }
+    let slope = (p1 - p0) / (k1 - k0);
+    let bass = p0 - slope * k0;
+    (bass, bass + slope * f64::from(GRADE_TOP))
 }
 
 fn short(place: &str, pipes: &[PipeSpec], out: &mut Vec<Warning>) {

@@ -48,15 +48,15 @@ fn a_well_voiced_rank_has_nothing_to_say() {
 fn overblowing_and_slow_pipes_are_named_with_a_cut_up_that_would_do() {
     let low = GOOD.replace("cut_up = \"0.29\"", "cut_up = \"0.2\"");
     let w = warnings(&low);
-    assert_eq!(w.len(), 1, "{w:?}");
+    assert_eq!(w.len(), 2, "{w:?}");
     assert!(w[0].starts_with("Great, Principal: C-"), "{}", w[0]);
     assert!(w[0].contains(" overblowing (Ising "), "{}", w[0]);
     assert!(w[0].ends_with("there would give 2.0"), "{}", w[0]);
 
     let high = GOOD.replace("cut_up = \"0.29\"", "cut_up = \"0.45\"");
     assert_eq!(
-        warnings(&high),
-        ["Great, Principal: C-c'' slow (Ising 0.82 at c''); a cut-up of 0.25 of the mouth there would give 2.0"]
+        warnings(&high)[0],
+        "Great, Principal: C-c'' slow (Ising 0.82 at c''); a cut-up of 0.25 of the mouth there would give 2.0"
     );
 }
 
@@ -166,4 +166,50 @@ fn a_rank_that_cannot_be_made_is_a_warning_too() {
         ),
         "{w:?}"
     );
+}
+
+#[test]
+fn following_the_suggested_grade_quiets_the_rank() {
+    let base = GOOD.replace("compass = \"C-c''\"", "compass = \"C-g'''\"");
+    for start in ["0.2", "0.45"] {
+        let text = base.replace("cut_up = \"0.29\"", &format!("cut_up = \"{start}\""));
+        let w = warnings(&text);
+        let hint = w.last().unwrap();
+        assert!(
+            hint.starts_with("Great, Principal: try cut_up = \""),
+            "{hint}"
+        );
+        let grade = hint.split('"').nth(1).unwrap();
+        let fixed = text.replace(
+            &format!("cut_up = \"{start}\""),
+            &format!("cut_up = \"{grade}\""),
+        );
+        assert_eq!(
+            warnings(&fixed),
+            Vec::<String>::new(),
+            "{start} then {grade}"
+        );
+    }
+}
+
+#[test]
+fn a_grade_is_suggested_for_a_short_pedal_compass_too() {
+    let text = r#"
+[organ]
+name = "x"
+
+[[division]]
+name = "Pedal"
+
+[[division.stop]]
+name = "Subbass"
+footage = "16'"
+construction = "stopped"
+scale = "C 180mm, c 120mm, c' 78mm"
+"#;
+    let w = warnings(text);
+    let hint = w.last().unwrap();
+    let grade = hint.split('"').nth(1).unwrap();
+    let fixed = text.replace("scale =", &format!("cut_up = \"{grade}\"\nscale ="));
+    assert_eq!(warnings(&fixed), Vec::<String>::new(), "{grade}");
 }

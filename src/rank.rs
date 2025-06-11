@@ -183,8 +183,8 @@ impl Rank {
             .speaking_length(hz, tuning.celsius)
             .ok_or(RankError::TooWide { key, diameter })?;
         let mouth_width = self.mouth.width_mm(diameter);
-        let cut_up = self.mouth.cut_up_mm(diameter);
-        let flue = self.mouth.flue_mm(diameter);
+        let cut_up = self.mouth.cut_up_mm(diameter, index);
+        let flue = self.mouth.flue_mm(diameter, index);
         Ok(PipeSpec {
             key,
             hz,

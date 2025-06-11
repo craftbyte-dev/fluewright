@@ -44,16 +44,77 @@ pub fn parse_part(text: &str) -> Result<f64, ParsePartError> {
 #[error("cannot read {0:?} as a part; write a fraction such as 1/4 or 2/9")]
 pub struct ParsePartError(pub String);
 
+/// The last key a grade runs to, counted from the keyboard C: g'''.
+pub const GRADE_TOP: i32 = 55;
+
+/// A proportion that changes from the bass to the treble. Voicers cut
+/// the bass of a rank higher and its treble lower, so a single part of
+/// the mouth width cannot keep Ising's number steady across the compass.
+/// The value runs in a straight line from the keyboard C to g''' and
+/// holds beyond them.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Grade {
+    pub bass: f64,
+    pub treble: f64,
+}
+
+impl Grade {
+    /// The same value all the way up.
+    pub const fn flat(value: f64) -> Grade {
+        Grade {
+            bass: value,
+            treble: value,
+        }
+    }
+
+    /// The value at `key`, counted from the keyboard C.
+    pub fn at(&self, key: i32) -> f64 {
+        let t = (f64::from(key) / f64::from(GRADE_TOP)).clamp(0.0, 1.0);
+        self.bass + (self.treble - self.bass) * t
+    }
+
+    pub fn is_flat(&self) -> bool {
+        self.bass == self.treble
+    }
+
+    /// The larger of the two ends.
+    pub fn most(&self) -> f64 {
+        self.bass.max(self.treble)
+    }
+}
+
+impl fmt::Display for Grade {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.is_flat() {
+            write!(f, "{:.3}", self.bass)
+        } else {
+            write!(f, "{:.3} to {:.3}", self.bass, self.treble)
+        }
+    }
+}
+
+/// Reads a part, or two written `1/3 to 1/5` for a grade from bass to
+/// treble.
+pub fn parse_grade(text: &str) -> Result<Grade, ParsePartError> {
+    match text.split_once(" to ") {
+        Some((bass, treble)) => Ok(Grade {
+            bass: parse_part(bass)?,
+            treble: parse_part(treble)?,
+        }),
+        None => parse_part(text).map(Grade::flat),
+    }
+}
+
 /// The proportions of a mouth.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Mouth {
     /// Mouth width as a part of the circumference.
     pub width: f64,
     /// Cut-up as a part of the mouth width.
-    pub cut_up: f64,
+    pub cut_up: Grade,
     /// The flue, the slit the wind leaves by, as a part of the mouth
     /// width: about a hundredth in most flue work.
-    pub flue: f64,
+    pub flue: Grade,
 }
 
 impl Default for Mouth {
@@ -62,8 +123,8 @@ impl Default for Mouth {
     fn default() -> Mouth {
         Mouth {
             width: 0.25,
-            cut_up: 0.25,
-            flue: DEFAULT_FLUE,
+            cut_up: Grade::flat(0.25),
+            flue: Grade::flat(DEFAULT_FLUE),
         }
     }
 }
@@ -74,14 +135,15 @@ impl Mouth {
         self.width * PI * diameter
     }
 
-    /// The cut-up in mm of a pipe of `diameter`.
-    pub fn cut_up_mm(&self, diameter: f64) -> f64 {
-        self.cut_up * self.width_mm(diameter)
+    /// The cut-up in mm of a pipe of `diameter` for `key`, counted from
+    /// the keyboard C.
+    pub fn cut_up_mm(&self, diameter: f64, key: i32) -> f64 {
+        self.cut_up.at(key) * self.width_mm(diameter)
     }
 
-    /// The flue in mm of a pipe of `diameter`.
-    pub fn flue_mm(&self, diameter: f64) -> f64 {
-        self.flue * self.width_mm(diameter)
+    /// The flue in mm of a pipe of `diameter` for `key`.
+    pub fn flue_mm(&self, diameter: f64, key: i32) -> f64 {
+        self.flue.at(key) * self.width_mm(diameter)
     }
 }
 

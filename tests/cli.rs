@@ -318,7 +318,7 @@ fn borrowed_stops_in_the_stop_list_and_schedules() {
 fn check_lists_warnings_and_fails_when_there_are_any() {
     let (status, out, err) = fw(&["check", &spec()]);
     assert_eq!(status, FAILED);
-    assert_eq!(err, "fluewright: 6 warnings\n");
+    assert_eq!(err, "fluewright: 10 warnings\n");
     golden("check-lowfield.txt", &out);
     let quiet = testdata("quiet.toml");
     let (status, out, err) = fw(&["check", quiet.to_str().unwrap()]);

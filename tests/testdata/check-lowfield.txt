@@ -1,6 +1,10 @@
 Great, Open Diapason: C-c# overblowing (Ising 3.62 at C); a cut-up of 0.37 of the mouth there would give 2.0
+Great, Open Diapason: try cut_up = "0.37 to 0.22" to bring both ends to Ising 2.0
 Great, Stopped Diapason: C-F# overblowing (Ising 3.38 at C); a cut-up of 0.57 of the mouth there would give 2.0
 Great, Stopped Diapason: f''-g''' slow (Ising 1.12 at g'''); a cut-up of 0.27 of the mouth there would give 2.0
+Great, Stopped Diapason: try cut_up = "0.57 to 0.27" to bring both ends to Ising 2.0
 Great, Twelfth: C-D# overblowing (Ising 3.13 at C); a cut-up of 0.34 of the mouth there would give 2.0
 Great, Twelfth: e'''-g''' slow (Ising 1.42 at g'''); a cut-up of 0.20 of the mouth there would give 2.0
+Great, Twelfth: try cut_up = "0.34 to 0.20" to bring both ends to Ising 2.0
 Pedal, Bourdon: C-f' overblowing (Ising 6.04 at C); a cut-up of 0.52 of the mouth there would give 2.0
+Pedal, Bourdon: try cut_up = "0.52 to 0.21" to bring both ends to Ising 2.0

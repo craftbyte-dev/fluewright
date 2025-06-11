@@ -1,5 +1,6 @@
 use fluewright::voicing::{
-    cut_up_for, ising, parse_part, Mouth, ParsePartError, Speech, NORMAL_ISING,
+    cut_up_for, ising, parse_grade, parse_part, Grade, Mouth, ParsePartError, Speech, GRADE_TOP,
+    NORMAL_ISING,
 };
 use fluewright::wind::{
     air_density, jet_speed, ParsePressureError, Pressure, INCH_WATER, MM_WATER,
@@ -81,10 +82,10 @@ fn mouths_are_parts_of_the_circumference() {
     let m = Mouth::default();
     let w = m.width_mm(155.5);
     assert!(close(w, 122.13, 0.01), "{w}");
-    assert!(close(m.cut_up_mm(155.5), w / 4.0, 1e-12));
+    assert!(close(m.cut_up_mm(155.5, 0), w / 4.0, 1e-12));
     let string = Mouth {
         width: 1.0 / 5.0,
-        cut_up: 1.0 / 5.0,
+        cut_up: Grade::flat(1.0 / 5.0),
         ..Mouth::default()
     };
     assert!(string.width_mm(50.0) < Mouth::default().width_mm(50.0));
@@ -105,7 +106,7 @@ fn ising_and_the_cut_up_that_gives_it_agree() {
 fn ising_number_for_a_middle_c_principal() {
     // c' of a normal scale principal on 75 mm: a quarter mouth cut up a
     // quarter is 10.8 mm, with a 0.4 mm flue.
-    let h = Mouth::default().cut_up_mm(55.0);
+    let h = Mouth::default().cut_up_mm(55.0, 24);
     assert!(close(h, 10.8, 0.01), "{h}");
     let i = ising(261.6, wind("75mm"), 0.4, 10.8, 18.0);
     assert!(close(i, 2.373, 1e-3), "{i}");
@@ -126,12 +127,12 @@ fn speech_bands() {
 #[test]
 fn flues_are_a_hundredth_of_the_mouth_unless_set() {
     let m = Mouth::default();
-    assert!(close(m.flue_mm(155.5), m.width_mm(155.5) / 100.0, 1e-12));
+    assert!(close(m.flue_mm(155.5, 0), m.width_mm(155.5) / 100.0, 1e-12));
     let thin = Mouth {
-        flue: 1.0 / 150.0,
+        flue: Grade::flat(1.0 / 150.0),
         ..Mouth::default()
     };
-    assert!(thin.flue_mm(50.0) < m.flue_mm(50.0));
+    assert!(thin.flue_mm(50.0, 30) < m.flue_mm(50.0, 30));
 }
 
 #[test]
@@ -150,4 +151,47 @@ fn a_flue_passes_air_in_proportion_to_its_area() {
     // Four times the pressure doubles the jet and the flow.
     let four = Pressure::from_pascals(4.0 * p.pascals());
     assert!(close(flow(four, 1.0, 100.0, 20.0), 2.0 * one, 1e-9));
+}
+
+#[test]
+fn grades_run_from_the_bass_to_g_three_lines() {
+    let g = parse_grade("1/3 to 1/5").unwrap();
+    assert!(close(g.bass, 1.0 / 3.0, 1e-12));
+    assert!(close(g.treble, 0.2, 1e-12));
+    assert!(close(g.at(0), 1.0 / 3.0, 1e-12));
+    assert!(close(g.at(GRADE_TOP), 0.2, 1e-12));
+    assert!(close(
+        g.at(GRADE_TOP / 2),
+        1.0 / 3.0 + (0.2 - 1.0 / 3.0) * 27.0 / 55.0,
+        1e-12
+    ));
+    // Held beyond both ends, for pedal extensions and treble ranks.
+    assert!(close(g.at(-12), g.bass, 1e-12));
+    assert!(close(g.at(67), g.treble, 1e-12));
+    assert!(!g.is_flat());
+    assert!(close(g.most(), 1.0 / 3.0, 1e-12));
+    assert_eq!(g.to_string(), "0.333 to 0.200");
+    let flat = parse_grade("1/4").unwrap();
+    assert_eq!(flat, Grade::flat(0.25));
+    assert!(flat.is_flat());
+    assert_eq!(flat.to_string(), "0.250");
+    assert_eq!(parse_grade("1/3 to 2"), Err(ParsePartError("2".into())));
+    assert_eq!(parse_grade("x to 1/5"), Err(ParsePartError("x".into())));
+}
+
+#[test]
+fn a_graded_cut_up_follows_the_key() {
+    let m = Mouth {
+        cut_up: Grade {
+            bass: 0.3,
+            treble: 0.2,
+        },
+        ..Mouth::default()
+    };
+    assert!(close(m.cut_up_mm(100.0, 0), 0.3 * m.width_mm(100.0), 1e-12));
+    assert!(close(
+        m.cut_up_mm(100.0, GRADE_TOP),
+        0.2 * m.width_mm(100.0),
+        1e-12
+    ));
 }

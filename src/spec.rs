@@ -32,7 +32,7 @@ use crate::rank::{Compass, Mutations, PipeSpec, Rank, RankError, Tuning};
 use crate::scale::Scale;
 use crate::temperament::Temperament;
 use crate::units::parse_mm;
-use crate::voicing::{parse_part, Mouth};
+use crate::voicing::{parse_grade, parse_part, Mouth};
 use crate::wind::Pressure;
 
 /// The wind a division gets when the specification does not say.
@@ -552,8 +552,8 @@ fn mouth(
 ) -> Result<Mouth, SpecError> {
     let mut mouth = Mouth::default();
     if let Some(f) = flue {
-        mouth.flue = parse_part(f).map_err(|e| error(at, "flue", e))?;
-        if mouth.flue > 0.05 {
+        mouth.flue = parse_grade(f).map_err(|e| error(at, "flue", e))?;
+        if mouth.flue.most() > 0.05 {
             return Err(error(
                 at,
                 "flue",
@@ -565,7 +565,7 @@ fn mouth(
         mouth.width = parse_part(m).map_err(|e| error(at, "mouth", e))?;
     }
     if let Some(c) = cut_up {
-        mouth.cut_up = parse_part(c).map_err(|e| error(at, "cut_up", e))?;
+        mouth.cut_up = parse_grade(c).map_err(|e| error(at, "cut_up", e))?;
     }
     Ok(mouth)
 }
