@@ -1,0 +1,114 @@
+# A two manual organ of the kind built for English parish churches in
+# the 1880s: a bold Great, an enclosed Swell and a single Pedal rank.
+
+[organ]
+name = "St Mary, Thornby Moor"
+builder = "after Forster and Andrews"
+pitch = 440
+temperature = 17
+temperament = "equal"
+
+[[division]]
+name = "Great"
+wind = "85mm"
+
+[[division.stop]]
+name = "Open Diapason"
+footage = "8'"
+scale = "normal +2"
+cut_up = "0.34 to 0.20"
+flue = "1/110"
+alloy = "spotted"
+sheet = "2mm"
+
+[[division.stop]]
+name = "Stopped Diapason"
+footage = "8'"
+construction = "stopped"
+scale = "C 112mm, c 72mm, c' 46mm, c'' 29mm, c''' 19mm"
+mouth = "1/5"
+cut_up = "0.56 to 0.26"
+flue = "1/90"
+alloy = "plain"
+
+[[division.stop]]
+name = "Principal"
+footage = "4'"
+scale = "normal +1"
+cut_up = "0.32 to 0.19"
+flue = "1/110"
+
+[[division.stop]]
+name = "Fifteenth"
+footage = "2'"
+cut_up = "0.30 to 0.18"
+flue = "1/100"
+
+[[division.mixture]]
+name = "Mixture III"
+scale = "-1 HT"
+cut_up = "0.30 to 0.19"
+flue = "1/90"
+breaks = [
+  { from = "C", ranks = ["1 1/3'", "1'", "2/3'"] },
+  { from = "c", ranks = ["2'", "1 1/3'", "1'"] },
+  { from = "c'", ranks = ["2 2/3'", "2'", "1 1/3'"] },
+  { from = "c''", ranks = ["4'", "2 2/3'", "2'"] },
+]
+
+[[division]]
+name = "Swell"
+wind = "80mm"
+
+[[division.stop]]
+name = "Gamba"
+footage = "8'"
+scale = "-5 HT"
+mouth = "1/5"
+cut_up = "0.47 to 0.27"
+flue = "1/120"
+alloy = "75% tin"
+
+[[division.stop]]
+name = "Lieblich Gedackt"
+footage = "8'"
+construction = "stopped"
+scale = "C 96mm, c 62mm, c' 40mm, c'' 26mm, c''' 17mm"
+mouth = "1/5"
+cut_up = "0.59 to 0.27"
+flue = "1/100"
+alloy = "plain"
+
+[[division.stop]]
+name = "Gemshorn"
+footage = "4'"
+scale = "-2 HT"
+mouth = "2/9"
+cut_up = "0.37 to 0.22"
+flue = "1/110"
+
+[[division.stop]]
+name = "Piccolo"
+footage = "2'"
+scale = "normal +1"
+cut_up = "0.29 to 0.17"
+flue = "1/100"
+
+[[division]]
+name = "Pedal"
+wind = "100mm"
+
+[[division.stop]]
+name = "Bourdon"
+footage = "16'"
+construction = "stopped"
+scale = "C 175mm, c 116mm, c' 76mm, c'' 50mm"
+mouth = "1/4"
+cut_up = "0.55 to 0.21"
+flue = "1/120"
+alloy = "zinc"
+
+[[division.stop]]
+name = "Bass Flute"
+footage = "8'"
+borrow = "Bourdon"

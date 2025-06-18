@@ -1,0 +1,59 @@
+# A chamber positive of five stops after the central German instruments
+# of the early eighteenth century, at low pitch in Kirnberger's well
+# temperament, with a short compass of 51 notes.
+
+[organ]
+name = "Chamber positive, Thuringian model"
+builder = "after the Wender workshop"
+pitch = 415
+temperature = 19
+temperament = "kirnberger iii"
+mutations = "pure"
+
+[[division]]
+name = "Manual"
+compass = "C-d'''"
+wind = "62mm"
+
+[[division.stop]]
+name = "Gedackt"
+footage = "8'"
+construction = "stopped"
+scale = "C 92mm, c 60mm, c' 38mm, c'' 24mm, d''' 15mm"
+mouth = "1/5"
+cut_up = "0.5 to 0.3"
+flue = "1/100"
+alloy = "plain"
+
+[[division.stop]]
+name = "Rohrflöte"
+footage = "4'"
+construction = "stopped"
+scale = "normal -3"
+mouth = "2/9"
+cut_up = "0.37 to 0.22"
+flue = "1/100"
+alloy = "plain"
+
+[[division.stop]]
+name = "Principal"
+footage = "2'"
+scale = "normal"
+cut_up = "0.28 to 0.16"
+flue = "1/100"
+alloy = "75% tin"
+
+[[division.stop]]
+name = "Quinte"
+footage = "1 1/3'"
+scale = "-1 HT"
+cut_up = "0.27 to 0.16"
+flue = "1/100"
+
+[[division.stop]]
+name = "Terz"
+footage = "1 3/5'"
+compass = "c'-d'''"
+scale = "-2 HT"
+cut_up = "0.27 to 0.17"
+flue = "1/100"
