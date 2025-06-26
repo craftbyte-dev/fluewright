@@ -2,7 +2,9 @@
 
 use super::Out;
 use crate::beats::{bearing, thirds};
+use crate::pipe::pitch_drift;
 use crate::pitch::Note;
+use crate::rank::Tuning;
 use crate::temperament::{Temperament, NAMES};
 
 /// Every named temperament with its deviations from equal, C unchanged.
@@ -56,6 +58,36 @@ pub fn tuning_card(t: &Temperament, a4: f64, low: Note) -> String {
     out.line(format_args!("check thirds"));
     for third in thirds(t, a4, low) {
         out.line(format_args!("     {third}"));
+    }
+    out.finish()
+}
+
+/// How far the flue work goes out of tune with the temperature: the a'
+/// a flue pipe sounds at, and the cents it has moved, from `low` to
+/// `high` degrees in steps of `step`. Reeds barely move, so the same
+/// cents are how far the flues and reeds fall apart.
+pub fn drift(name: &str, tuning: &Tuning, low: f64, high: f64, step: f64) -> String {
+    let mut out = Out::default();
+    out.line(format_args!(
+        "{name}, tuned to a' = {} Hz at {} degrees",
+        tuning.a4, tuning.celsius
+    ));
+    out.blank();
+    out.line(format_args!("degrees   cents       a'"));
+    let steps = ((high - low) / step).floor() as usize;
+    for i in 0..=steps {
+        let t = low + step * i as f64;
+        let cents = pitch_drift(tuning.celsius, t);
+        let hz = tuning.a4 * 2f64.powf(cents / 1200.0);
+        let mark = if (t - tuning.celsius).abs() < 1e-9 {
+            "  tuned"
+        } else {
+            ""
+        };
+        out.line(format_args!(
+            "{t:>7.1} {:>+7.1} {hz:>8.2}{mark}",
+            (cents * 10.0).round() / 10.0 + 0.0
+        ));
     }
     out.finish()
 }

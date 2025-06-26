@@ -12,7 +12,7 @@ mod wind;
 pub use metal::metal;
 pub use schedule::{mixture_schedule, rank_schedule};
 pub use stoplist::{scale_label, stoplist, tuning_line};
-pub use tuning::{temperaments, tuning_card};
+pub use tuning::{drift, temperaments, tuning_card};
 pub use wind::{wind, Chord, BLOWER_MARGIN};
 
 /// A report being written. Writing into a `String` cannot fail, so the

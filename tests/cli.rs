@@ -344,3 +344,53 @@ fn metal_for_every_stop_with_pipes() {
         "{out}"
     );
 }
+
+#[test]
+fn drift_from_cold_to_warm() {
+    let (status, out, err) = fw(&["drift", &spec()]);
+    assert_eq!((status, err.as_str()), (OK, ""));
+    golden("drift-lowfield.txt", &out);
+    let tuned = out.lines().find(|l| l.ends_with("  tuned")).unwrap();
+    assert_eq!(tuned, "   16.0    +0.0   415.00  tuned");
+    let (_, few, _) = fw(&[
+        "drift",
+        &spec(),
+        "--low",
+        "-4",
+        "--high",
+        "4",
+        "--step",
+        "4",
+    ]);
+    let rows: Vec<&str> = few.lines().skip(3).collect();
+    assert_eq!(rows.len(), 3, "{few}");
+    assert!(rows[0].starts_with("   -4.0   -"), "{}", rows[0]);
+}
+
+#[test]
+fn drift_refuses_odd_ranges() {
+    for (args, want) in [
+        (
+            vec!["--low", "-40"],
+            "fluewright: temperatures must be within -20 to 45 degrees\n",
+        ),
+        (
+            vec!["--high", "50"],
+            "fluewright: temperatures must be within -20 to 45 degrees\n",
+        ),
+        (
+            vec!["--low", "20", "--high", "10"],
+            "fluewright: 10 degrees is colder than 20\n",
+        ),
+        (
+            vec!["--step", "0"],
+            "fluewright: a step of 0 degrees is not between 0 and 20\n",
+        ),
+    ] {
+        let s = spec();
+        let mut all = vec!["drift", s.as_str()];
+        all.extend(args.iter().copied());
+        let (status, _, err) = fw(&all);
+        assert_eq!((status, err.as_str()), (FAILED, want), "{args:?}");
+    }
+}

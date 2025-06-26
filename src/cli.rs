@@ -56,6 +56,19 @@ enum Command {
     Check { spec: PathBuf },
     /// Estimate the sheet and weight of pipe metal for every stop
     Metal { spec: PathBuf },
+    /// Show how far the flues go out of tune as the building warms
+    Drift {
+        spec: PathBuf,
+        /// The coldest temperature to show, in degrees
+        #[arg(long, allow_negative_numbers = true)]
+        low: Option<f64>,
+        /// The warmest temperature to show
+        #[arg(long, allow_negative_numbers = true)]
+        high: Option<f64>,
+        /// Degrees between lines
+        #[arg(long, default_value_t = 2.0)]
+        step: f64,
+    },
     /// Work out the wind each stop uses and size the blower
     Wind {
         spec: PathBuf,
@@ -167,6 +180,34 @@ fn execute(command: Command, out: &mut dyn Write) -> Result<(), Failure> {
             write!(out, "{text}")?;
         }
         Command::Temperaments => write!(out, "{}", report::temperaments())?,
+        Command::Drift {
+            spec,
+            low,
+            high,
+            step,
+        } => {
+            let organ = Organ::load(&spec)?;
+            let t = organ.tuning.celsius;
+            let (low, high) = (low.unwrap_or(t - 8.0), high.unwrap_or(t + 10.0));
+            if !(-20.0..=45.0).contains(&low) || !(-20.0..=45.0).contains(&high) {
+                return Err(Failure(
+                    "temperatures must be within -20 to 45 degrees".into(),
+                ));
+            }
+            if high < low {
+                return Err(Failure(format!("{high} degrees is colder than {low}")));
+            }
+            if !(step > 0.0 && step <= 20.0) {
+                return Err(Failure(format!(
+                    "a step of {step} degrees is not between 0 and 20"
+                )));
+            }
+            write!(
+                out,
+                "{}",
+                report::drift(&organ.name, &organ.tuning, low, high, step)
+            )?;
+        }
         Command::Metal { spec } => {
             let organ = Organ::load(&spec)?;
             write!(out, "{}", report::metal(&organ)?)?;
