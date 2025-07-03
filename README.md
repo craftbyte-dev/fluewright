@@ -57,6 +57,7 @@ the beats a tuner counts to set the temperament.
 
 ```
 fluewright stoplist examples/village-church.toml
+fluewright stoplist examples/north-german.toml --format json
 fluewright schedule examples/village-church.toml Great "Open Diapason"
 fluewright schedule examples/north-german.toml Hauptwerk "Mixtur V" --format csv
 fluewright schedule examples/baroque-positive.toml Manual Gedackt -f json

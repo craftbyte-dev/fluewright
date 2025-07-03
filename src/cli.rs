@@ -7,11 +7,11 @@ use std::path::PathBuf;
 use clap::{Parser, Subcommand};
 
 use crate::check;
-use crate::export::{Format, Schedule};
+use crate::export::{Format, Schedule, StopList};
 use crate::pitch::Note;
 use crate::rank::Tuning;
 use crate::report;
-use crate::spec::{Division, Organ};
+use crate::spec::{Division, Organ, Voice};
 use crate::temperament::Temperament;
 
 /// The command ran.
@@ -39,6 +39,8 @@ enum Command {
     Stoplist {
         /// The organ specification, a TOML file
         spec: PathBuf,
+        #[arg(long, short, value_enum, default_value_t = Format::Text)]
+        format: Format,
     },
     /// Print the pipe schedule of one stop
     Schedule {
@@ -136,9 +138,14 @@ where
 
 fn execute(command: Command, out: &mut dyn Write) -> Result<(), Failure> {
     match command {
-        Command::Stoplist { spec } => {
+        Command::Stoplist { spec, format } => {
             let organ = Organ::load(&spec)?;
-            write!(out, "{}", report::stoplist(&organ))?;
+            let text = match format {
+                Format::Text => report::stoplist(&organ),
+                Format::Csv => StopList::of(&organ).to_csv(),
+                Format::Json => StopList::of(&organ).to_json(),
+            };
+            write!(out, "{text}")?;
         }
         Command::Schedule {
             spec,
@@ -148,34 +155,19 @@ fn execute(command: Command, out: &mut dyn Write) -> Result<(), Failure> {
         } => {
             let organ = Organ::load(&spec)?;
             let d = find_division(&organ, &division)?;
-            let text = if let Some(s) = d.stop(&stop) {
-                match format {
-                    Format::Text => report::rank_schedule(&organ, d, s)?,
-                    Format::Csv => Schedule::rank(&organ, d, s)?.to_csv(),
-                    Format::Json => Schedule::rank(&organ, d, s)?.to_json(),
-                }
-            } else if let Some(m) = d
-                .mixtures
-                .iter()
-                .find(|m| m.name.eq_ignore_ascii_case(&stop))
-            {
-                match format {
-                    Format::Text => report::mixture_schedule(d, m, &organ.tuning)?,
-                    Format::Csv => Schedule::mixture(&organ, d, m)?.to_csv(),
-                    Format::Json => Schedule::mixture(&organ, d, m)?.to_json(),
-                }
-            } else {
-                let names: Vec<&str> = d
-                    .stops
-                    .iter()
-                    .map(|s| s.name.as_str())
-                    .chain(d.mixtures.iter().map(|m| m.name.as_str()))
-                    .collect();
-                return Err(Failure(format!(
+            let voice = d.voice(&stop).ok_or_else(|| {
+                let names: Vec<&str> = d.voices().map(|v| v.name()).collect();
+                Failure(format!(
                     "the {} has no stop called {stop:?}; it has {}",
                     d.name,
                     names.join(", ")
-                )));
+                ))
+            })?;
+            let text = match (format, voice) {
+                (Format::Text, Voice::Rank(s)) => report::rank_schedule(&organ, d, s)?,
+                (Format::Text, Voice::Mixture(m)) => report::mixture_schedule(d, m, &organ.tuning)?,
+                (Format::Csv, v) => Schedule::of(&organ, d, v)?.to_csv(),
+                (Format::Json, v) => Schedule::of(&organ, d, v)?.to_json(),
             };
             write!(out, "{text}")?;
         }

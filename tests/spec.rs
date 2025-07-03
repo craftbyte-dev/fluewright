@@ -365,3 +365,16 @@ fn graded_cut_ups_and_flues_read() {
     assert!(close(m.cut_up.treble, 0.2, 1e-12));
     assert!(close(m.flue.treble, 1.0 / 90.0, 1e-12));
 }
+
+#[test]
+fn stops_and_mixtures_are_found_by_one_name_lookup() {
+    use fluewright::spec::Voice;
+    let organ = Organ::from_toml(MIXTURE).unwrap();
+    let great = &organ.divisions[0];
+    assert!(matches!(great.voice("principal"), Some(Voice::Rank(_))));
+    assert!(matches!(great.voice("MIXTURE IV"), Some(Voice::Mixture(_))));
+    assert_eq!(great.voice("mixture iv").unwrap().name(), "Mixture IV");
+    assert!(great.voice("Trumpet").is_none());
+    let names: Vec<&str> = great.voices().map(|v| v.name()).collect();
+    assert_eq!(names, ["Principal", "Mixture IV"]);
+}

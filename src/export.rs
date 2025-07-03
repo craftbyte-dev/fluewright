@@ -6,7 +6,7 @@ use serde::Serialize;
 
 use crate::mixture::{Mixture, MixtureError, MixturePipe};
 use crate::rank::{Mutations, PipeSpec, RankError, Tuning};
-use crate::spec::{Division, Organ, Stop};
+use crate::spec::{Division, Organ, Stop, Voice};
 
 /// How a schedule is written out.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, clap::ValueEnum)]
@@ -155,10 +155,16 @@ impl Schedule {
         })
     }
 
+    /// The schedule of either kind of stop.
+    pub fn of(organ: &Organ, division: &Division, voice: Voice<'_>) -> Result<Schedule, String> {
+        match voice {
+            Voice::Rank(s) => Schedule::rank(organ, division, s).map_err(|e| e.to_string()),
+            Voice::Mixture(m) => Schedule::mixture(organ, division, m).map_err(|e| e.to_string()),
+        }
+    }
+
     pub fn to_json(&self) -> String {
-        let mut text = serde_json::to_string_pretty(self).expect("a schedule always serialises");
-        text.push('\n');
-        text
+        pretty(self)
     }
 
     /// One header line and one line a pipe. Mixtures get the row and
@@ -203,5 +209,119 @@ pub fn csv_field(text: &str) -> String {
         format!("\"{}\"", text.replace('"', "\"\""))
     } else {
         text.to_string()
+    }
+}
+
+fn pretty(value: &impl Serialize) -> String {
+    let mut text = serde_json::to_string_pretty(value).expect("plain data always serialises");
+    text.push('\n');
+    text
+}
+
+/// One line of the stop list.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct StopLine {
+    pub division: String,
+    pub name: String,
+    /// The footage, or the rank count of a mixture.
+    pub size: String,
+    /// `rank`, `mixture` or `borrowed`.
+    pub kind: &'static str,
+    pub construction: String,
+    /// Empty for a borrowed stop, which has no scale of its own.
+    pub scale: String,
+    /// The pipes the stop has of its own.
+    pub pipes: usize,
+    pub compass: String,
+    /// Where a borrowed stop takes its pipes from, as `Division, Stop`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub from: Option<String>,
+}
+
+/// The whole stop list as data.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct StopList {
+    pub organ: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub builder: Option<String>,
+    pub tuning: TuningInfo,
+    pub stops: Vec<StopLine>,
+    pub pipes: usize,
+}
+
+impl StopList {
+    pub fn of(organ: &Organ) -> StopList {
+        let mut stops = Vec::new();
+        for d in &organ.divisions {
+            for voice in d.voices() {
+                stops.push(match voice {
+                    Voice::Rank(s) => {
+                        let source = organ.source(s);
+                        StopLine {
+                            division: d.name.clone(),
+                            name: s.name.clone(),
+                            size: s.rank.footage.to_string(),
+                            kind: if source.is_some() { "borrowed" } else { "rank" },
+                            construction: source
+                                .map_or(s.rank.construction, |(_, x)| x.rank.construction)
+                                .to_string(),
+                            scale: if source.is_some() {
+                                String::new()
+                            } else {
+                                s.rank.scale.to_string()
+                            },
+                            pipes: organ.pipe_count(d, s),
+                            compass: organ.extent(d, s).to_string(),
+                            from: source.map(|(fd, fs)| format!("{}, {}", fd.name, fs.name)),
+                        }
+                    }
+                    Voice::Mixture(m) => StopLine {
+                        division: d.name.clone(),
+                        name: m.name.clone(),
+                        size: m.ranks_label(),
+                        kind: "mixture",
+                        construction: "open".to_string(),
+                        scale: m.scale.to_string(),
+                        pipes: m.pipe_count(&d.compass),
+                        compass: d.compass.to_string(),
+                        from: None,
+                    },
+                });
+            }
+        }
+        let pipes = stops.iter().map(|s| s.pipes).sum();
+        StopList {
+            organ: organ.name.clone(),
+            builder: organ.builder.clone(),
+            tuning: TuningInfo::of(&organ.tuning),
+            stops,
+            pipes,
+        }
+    }
+
+    pub fn to_json(&self) -> String {
+        pretty(self)
+    }
+
+    /// One header line and a line a stop.
+    pub fn to_csv(&self) -> String {
+        let mut out =
+            String::from("division,stop,size,kind,construction,scale,pipes,compass,from\n");
+        for s in &self.stops {
+            let fields = [
+                csv_field(&s.division),
+                csv_field(&s.name),
+                csv_field(&s.size),
+                s.kind.to_string(),
+                s.construction.clone(),
+                csv_field(&s.scale),
+                s.pipes.to_string(),
+                csv_field(&s.compass),
+                csv_field(s.from.as_deref().unwrap_or("")),
+            ];
+            out.push_str(&fields.join(","));
+            out.push('\n');
+        }
+        out
     }
 }

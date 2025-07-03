@@ -430,12 +430,46 @@ impl Organ {
     }
 }
 
+/// Either kind of stop a division has.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Voice<'a> {
+    Rank(&'a Stop),
+    Mixture(&'a Mixture),
+}
+
+impl<'a> Voice<'a> {
+    pub fn name(&self) -> &'a str {
+        match *self {
+            Voice::Rank(s) => &s.name,
+            Voice::Mixture(m) => &m.name,
+        }
+    }
+}
+
 impl Division {
     /// The stop of this name, ignoring case.
     pub fn stop(&self, name: &str) -> Option<&Stop> {
         self.stops
             .iter()
             .find(|s| s.name.eq_ignore_ascii_case(name))
+    }
+
+    /// The stop or mixture of this name, ignoring case.
+    pub fn voice(&self, name: &str) -> Option<Voice<'_>> {
+        self.stop(name).map(Voice::Rank).or_else(|| {
+            self.mixtures
+                .iter()
+                .find(|m| m.name.eq_ignore_ascii_case(name))
+                .map(Voice::Mixture)
+        })
+    }
+
+    /// Every stop and mixture, in the order of the specification.
+    pub fn voices(&self) -> impl Iterator<Item = Voice<'_>> {
+        self.stops
+            .iter()
+            .map(Voice::Rank)
+            .chain(self.mixtures.iter().map(Voice::Mixture))
     }
 }
 

@@ -394,3 +394,44 @@ fn drift_refuses_odd_ranges() {
         assert_eq!((status, err.as_str()), (FAILED, want), "{args:?}");
     }
 }
+
+#[test]
+fn stop_lists_as_csv_and_json() {
+    let unit = testdata("unit.toml");
+    let path = unit.to_str().unwrap();
+    let (status, csv, err) = fw(&["stoplist", path, "--format", "csv"]);
+    assert_eq!((status, err.as_str()), (OK, ""));
+    golden("stoplist-unit.csv", &csv);
+    let (status, json, _) = fw(&["stoplist", &spec(), "-f", "json"]);
+    assert_eq!(status, OK);
+    let doc: serde_json::Value = serde_json::from_str(&json).unwrap();
+    assert_eq!(doc["organ"], "St Aidan, Lowfield");
+    assert_eq!(doc["builder"], "Harrow and Pike");
+    assert_eq!(doc["pipes"], 230);
+    let stops = doc["stops"].as_array().unwrap();
+    assert_eq!(stops.len(), 5);
+    assert_eq!(stops[3]["name"], "Cornet");
+    assert_eq!(stops[3]["compass"], "c'-g'''");
+    assert_eq!(stops[3]["pipes"], 32);
+    assert!(stops[0].get("from").is_none());
+    let (_, unit_json, _) = fw(&["stoplist", path, "-f", "json"]);
+    let doc: serde_json::Value = serde_json::from_str(&unit_json).unwrap();
+    assert!(doc.get("builder").is_none());
+    assert_eq!(doc["stops"][1]["kind"], "borrowed");
+    assert_eq!(doc["stops"][1]["from"], "Manual, Principal");
+    assert_eq!(doc["stops"][1]["scale"], "");
+}
+
+#[test]
+fn a_mixture_in_the_stop_list_data() {
+    let path = testdata("mixture.toml");
+    let (_, json, _) = fw(&["stoplist", path.to_str().unwrap(), "-f", "json"]);
+    let doc: serde_json::Value = serde_json::from_str(&json).unwrap();
+    let m = &doc["stops"][1];
+    assert_eq!(
+        (m["kind"].as_str(), m["size"].as_str()),
+        (Some("mixture"), Some("IV"))
+    );
+    assert_eq!(m["pipes"], 224);
+    assert_eq!(doc["pipes"], 56 + 224);
+}

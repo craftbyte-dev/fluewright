@@ -1,0 +1,6 @@
+division,stop,size,kind,construction,scale,pipes,compass,from
+Manual,Principal,8',rank,open,normal,68,C-g'''',
+Manual,Octave,4',borrowed,open,,0,C-g''',"Manual, Principal"
+Pedal,Subbass,16',rank,stopped,"C 180mm, c 120mm, c' 78mm",42,C-f'',
+Pedal,Bass Flute,8',borrowed,stopped,,0,C-f',"Pedal, Subbass"
+Pedal,Principal,8',borrowed,open,,0,C-f',"Manual, Principal"
